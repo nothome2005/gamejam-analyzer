@@ -2,9 +2,12 @@
 BDD Specification by Example: Soft Deadline & Late Penalty
 Scenario: BDD-SC-002
 """
-from datetime import datetime, timezone
-from src.submissions.service import SubmissionService
+
+from datetime import UTC, datetime
+
 from src.submissions.models import SubmissionCreate, SubmissionStatus
+from src.submissions.service import SubmissionService
+
 
 def test_bdd_sc_002_soft_deadline_late_submission():
     """
@@ -19,9 +22,9 @@ def test_bdd_sc_002_soft_deadline_late_submission():
       And команді нараховується штраф "late_penalty"
     """
     service = SubmissionService()
-    deadline = datetime(2026, 10, 2, 20, 0, tzinfo=timezone.utc)
-    submitted = datetime(2026, 10, 2, 20, 45, tzinfo=timezone.utc)
-    review_deadline = datetime(2026, 10, 2, 23, 0, tzinfo=timezone.utc)
+    deadline = datetime(2026, 10, 2, 20, 0, tzinfo=UTC)
+    submitted = datetime(2026, 10, 2, 20, 45, tzinfo=UTC)
+    review_deadline = datetime(2026, 10, 2, 23, 0, tzinfo=UTC)
 
     payload = SubmissionCreate(
         jam_id="jam-winter",
@@ -32,7 +35,7 @@ def test_bdd_sc_002_soft_deadline_late_submission():
         commit_hash="f5e4d3c2b1a099887766554433221100aabbccdd",
         sha256_checksum="a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef1234567890abcdef",
         build_url="https://retrosquad.itch.io/neon-dash",
-        build_size_mb=250.0
+        build_size_mb=250.0,
     )
 
     sub = service.submit_project(
@@ -40,7 +43,7 @@ def test_bdd_sc_002_soft_deadline_late_submission():
         submission_deadline=deadline,
         review_deadline=review_deadline,
         submitted_at=submitted,
-        penalty_per_hour_percent=5.0
+        penalty_per_hour_percent=5.0,
     )
 
     assert sub.status == SubmissionStatus.SUBMITTED

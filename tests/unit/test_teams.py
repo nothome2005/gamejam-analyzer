@@ -1,6 +1,7 @@
 import pytest
-from src.teams.service import TeamService, TeamValidationError
 from src.teams.models import Participant
+from src.teams.service import TeamService, TeamValidationError
+
 
 def test_register_team_success():
     service = TeamService()
@@ -10,6 +11,7 @@ def test_register_team_success():
     assert team.id.startswith("team-")
     assert team.name == "PixelCrafters"
     assert len(team.members) == 1
+
 
 def test_user_cannot_join_two_teams_in_same_jam():
     service = TeamService()

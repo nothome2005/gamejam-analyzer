@@ -6,13 +6,15 @@ Following strict TDD methodology:
 This test suite is written prior to implementation changes to establish RED state.
 """
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 from src.api.app import app
 from src.api.state import services
 
 client = TestClient(app)
+
 
 @pytest.fixture(autouse=True)
 def setup_clean_state():
@@ -22,7 +24,7 @@ def setup_clean_state():
 
 def _seed_active_jam_and_team():
     """Helper to seed an active jam and registered team."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     # 1. Create Jam
     jam_payload = {
         "title": "Winter Indie Jam 2026",
@@ -30,7 +32,7 @@ def _seed_active_jam_and_team():
         "start_time": (now + timedelta(days=1)).isoformat(),
         "submission_deadline": (now + timedelta(days=3)).isoformat(),
         "review_deadline": (now + timedelta(days=6)).isoformat(),
-        "penalty_per_hour_percent": 5.0
+        "penalty_per_hour_percent": 5.0,
     }
     jam_resp = client.post("/jams", json=jam_payload)
     assert jam_resp.status_code == 201
@@ -43,11 +45,7 @@ def _seed_active_jam_and_team():
     # 2. Register Team
     team_payload = {
         "name": "PixelCrafters",
-        "captain": {
-            "user_id": "usr-captain-01",
-            "name": "Andrii",
-            "specialization": "Programmer"
-        }
+        "captain": {"user_id": "usr-captain-01", "name": "Andrii", "specialization": "Programmer"},
     }
     team_resp = client.post(f"/jams/{jam_id}/teams", json=team_payload)
     assert team_resp.status_code == 201
@@ -69,7 +67,7 @@ def test_tdd_genres_01_create_submission_with_valid_genres():
         "sha256_checksum": "b" * 64,
         "build_url": "https://itch.io/frostbite",
         "build_size_mb": 120.0,
-        "genres": ["Platformer", "Puzzle"]
+        "genres": ["Platformer", "Puzzle"],
     }
     resp = client.post(f"/jams/{jam_id}/submissions", json=sub_payload)
     assert resp.status_code == 201
@@ -91,7 +89,7 @@ def test_tdd_genres_02_create_submission_with_unknown_genre_fails():
         "sha256_checksum": "b" * 64,
         "build_url": "https://itch.io/frostbite",
         "build_size_mb": 120.0,
-        "genres": ["Platformer", "FakeUnknownGenreXYZ"]
+        "genres": ["Platformer", "FakeUnknownGenreXYZ"],
     }
     resp = client.post(f"/jams/{jam_id}/submissions", json=sub_payload)
     assert resp.status_code == 422
@@ -114,7 +112,7 @@ def test_tdd_genres_03_create_submission_with_too_many_genres_fails():
         "sha256_checksum": "b" * 64,
         "build_url": "https://itch.io/frostbite",
         "build_size_mb": 120.0,
-        "genres": ["Action", "Adventure", "Puzzle", "Platformer"]
+        "genres": ["Action", "Adventure", "Puzzle", "Platformer"],
     }
     resp = client.post(f"/jams/{jam_id}/submissions", json=sub_payload)
     assert resp.status_code == 422
@@ -133,7 +131,7 @@ def test_tdd_genres_04_backward_compatibility_without_genres():
         "commit_hash": "a" * 40,
         "sha256_checksum": "b" * 64,
         "build_url": "https://itch.io/legacy",
-        "build_size_mb": 50.0
+        "build_size_mb": 50.0,
     }
     resp = client.post(f"/jams/{jam_id}/submissions", json=sub_payload)
     assert resp.status_code == 201
@@ -155,7 +153,7 @@ def test_tdd_genres_05_update_submission_genres():
         "sha256_checksum": "b" * 64,
         "build_url": "https://itch.io/frostbite",
         "build_size_mb": 120.0,
-        "genres": ["Platformer"]
+        "genres": ["Platformer"],
     }
     create_resp = client.post(f"/jams/{jam_id}/submissions", json=sub_payload)
     assert create_resp.status_code == 201
@@ -173,17 +171,20 @@ def test_tdd_genres_06_filter_catalog_projects_by_genre():
     jam_id, team_id = _seed_active_jam_and_team()
 
     # Project 1: Platformer
-    client.post(f"/jams/{jam_id}/submissions", json={
-        "team_id": team_id,
-        "title": "Platformer Game",
-        "engine": "Godot 4.3",
-        "git_url": "https://github.com/pixelcrafters/g1.git",
-        "commit_hash": "a" * 40,
-        "sha256_checksum": "b" * 64,
-        "build_url": "https://itch.io/g1",
-        "build_size_mb": 100.0,
-        "genres": ["Platformer"]
-    })
+    client.post(
+        f"/jams/{jam_id}/submissions",
+        json={
+            "team_id": team_id,
+            "title": "Platformer Game",
+            "engine": "Godot 4.3",
+            "git_url": "https://github.com/pixelcrafters/g1.git",
+            "commit_hash": "a" * 40,
+            "sha256_checksum": "b" * 64,
+            "build_url": "https://itch.io/g1",
+            "build_size_mb": 100.0,
+            "genres": ["Platformer"],
+        },
+    )
 
     # Complete the jam so projects appear in catalog
     client.patch(f"/jams/{jam_id}/status", json={"status": "Under Review"})
@@ -208,17 +209,20 @@ def test_tdd_genres_07_global_genre_analytics():
     jam_id, team_id = _seed_active_jam_and_team()
 
     # Project 1: Platformer, Puzzle
-    client.post(f"/jams/{jam_id}/submissions", json={
-        "team_id": team_id,
-        "title": "Game A",
-        "engine": "Godot 4.3",
-        "git_url": "https://github.com/pixelcrafters/ga.git",
-        "commit_hash": "a" * 40,
-        "sha256_checksum": "b" * 64,
-        "build_url": "https://itch.io/ga",
-        "build_size_mb": 100.0,
-        "genres": ["Platformer", "Puzzle"]
-    })
+    client.post(
+        f"/jams/{jam_id}/submissions",
+        json={
+            "team_id": team_id,
+            "title": "Game A",
+            "engine": "Godot 4.3",
+            "git_url": "https://github.com/pixelcrafters/ga.git",
+            "commit_hash": "a" * 40,
+            "sha256_checksum": "b" * 64,
+            "build_url": "https://itch.io/ga",
+            "build_size_mb": 100.0,
+            "genres": ["Platformer", "Puzzle"],
+        },
+    )
 
     resp = client.get("/analytics/genres")
     assert resp.status_code == 200

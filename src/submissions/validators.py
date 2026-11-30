@@ -1,8 +1,11 @@
+"""Domain validators for SHA-256 checksums, Git URLs, and genre taxonomy (REQ-F-003, REQ-F-011)."""
+
 import re
 
+
 class SubmissionValidationError(ValueError):
-    """Raised when submission audit fields fail validation."""
-    pass
+    """Raised when submission audit or taxonomy fields fail validation."""
+
 
 SHA256_REGEX = re.compile(r"^[a-fA-F0-9]{64}$")
 GIT_URL_REGEX = re.compile(r"^(https?://|git@)[a-zA-Z0-9.-]+(/[a-zA-Z0-9_.-]+)+(\.git)?/?$")
@@ -17,8 +20,9 @@ VALID_GENRES = {
     "Roguelike",
     "Visual Novel",
     "Horror",
-    "Simulation"
+    "Simulation",
 }
+
 
 def validate_genres(genres: list) -> list:
     """
@@ -35,19 +39,25 @@ def validate_genres(genres: list) -> list:
         )
     return genres
 
+
 def validate_sha256_hash(checksum: str) -> str:
     """
     Validates that checksum is exactly 64 hexadecimal characters (AC-F-003, BDD-SC-003).
     Normalizes to lower-case.
     """
     if not checksum or not isinstance(checksum, str):
-        raise SubmissionValidationError("Контрольна сума повинна містити рівно 64 шістнадцяткові символи")
+        raise SubmissionValidationError(
+            "Контрольна сума повинна містити рівно 64 шістнадцяткові символи"
+        )
 
     cleaned = checksum.strip()
     if not SHA256_REGEX.match(cleaned):
-        raise SubmissionValidationError("Контрольна сума повинна містити рівно 64 шістнадцяткові символи")
+        raise SubmissionValidationError(
+            "Контрольна сума повинна містити рівно 64 шістнадцяткові символи"
+        )
 
     return cleaned.lower()
+
 
 def validate_git_url(url: str) -> str:
     """

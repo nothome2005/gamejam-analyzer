@@ -1,29 +1,50 @@
+"""Project submission service coordinating validation, Soft Deadline, and genre taxonomy."""
+
 import uuid
-from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from datetime import UTC, datetime
+
+from .deadline_service import DeadlineService
 from .models import Submission, SubmissionCreate, SubmissionStatus
 from .validators import (
-    validate_sha256_hash,
-    validate_git_url,
+    SubmissionValidationError,
     validate_genres,
-    SubmissionValidationError
+    validate_git_url,
+    validate_sha256_hash,
 )
-from .deadline_service import DeadlineService
+
 
 class SubmissionService:
+    """Manages creation, updates, and retrieval of project submissions."""
+
     def __init__(self):
-        self._submissions: Dict[str, Submission] = {}
+        self._submissions: dict[str, Submission] = {}
 
     def submit_project(
         self,
         payload: SubmissionCreate,
         submission_deadline: datetime,
         review_deadline: datetime,
-        submitted_at: Optional[datetime] = None,
-        penalty_per_hour_percent: float = 5.0
+        submitted_at: datetime | None = None,
+        penalty_per_hour_percent: float = 5.0,
     ) -> Submission:
+        """Validate and register a new project submission (AC-F-003..005, AC-F-011).
+
+        Args:
+            payload: Submission creation DTO.
+            submission_deadline: Jam soft deadline (UTC).
+            review_deadline: Jam hard cutoff deadline (UTC).
+            submitted_at: Optional override timestamp (defaults to current UTC time).
+            penalty_per_hour_percent: Late penalty percentage per started hour.
+
+        Returns:
+            Persisted ``Submission`` entity with computed soft-deadline fields.
+
+        Raises:
+            SubmissionValidationError: If SHA-256, Git URL, build size (>500 MB), or genres fail.
+            DeadlineExceededError: If ``submitted_at > review_deadline``.
+        """
         if submitted_at is None:
-            submitted_at = datetime.now(timezone.utc)
+            submitted_at = datetime.now(UTC)
 
         # 1. Validate SHA-256 (AC-F-003, BDD-SC-003)
         valid_checksum = validate_sha256_hash(payload.sha256_checksum)
@@ -42,7 +63,7 @@ class SubmissionService:
             submitted_at=submitted_at,
             submission_deadline=submission_deadline,
             review_deadline=review_deadline,
-            penalty_per_hour_percent=penalty_per_hour_percent
+            penalty_per_hour_percent=penalty_per_hour_percent,
         )
 
         # 5. Validate Genres taxonomy (REQ-F-011, AC-F-011.1, AC-F-011.2)
@@ -66,7 +87,7 @@ class SubmissionService:
             submitted_at=submitted_at,
             is_late=deadline_result.is_late,
             late_minutes=deadline_result.late_minutes,
-            penalty_points=deadline_result.penalty_points
+            penalty_points=deadline_result.penalty_points,
         )
         self._submissions[sub_id] = submission
         return submission
@@ -74,14 +95,15 @@ class SubmissionService:
     def update_submission(
         self,
         submission_id: str,
-        title: Optional[str] = None,
-        genres: Optional[List[str]] = None,
-        build_url: Optional[str] = None,
-        git_url: Optional[str] = None,
-        commit_hash: Optional[str] = None,
-        sha256_checksum: Optional[str] = None,
-        build_size_mb: Optional[float] = None
+        title: str | None = None,
+        genres: list[str] | None = None,
+        build_url: str | None = None,
+        git_url: str | None = None,
+        commit_hash: str | None = None,
+        sha256_checksum: str | None = None,
+        build_size_mb: float | None = None,
     ) -> Submission:
+        """Partially update an existing submission with full re-validation of changed fields."""
         sub = self._submissions.get(submission_id)
         if not sub:
             raise SubmissionValidationError(f"Сабмішн '{submission_id}' не знайдено.")
@@ -100,13 +122,17 @@ class SubmissionService:
             sub.sha256_checksum = validate_sha256_hash(sha256_checksum)
         if build_size_mb is not None:
             if build_size_mb > 500.0:
-                raise SubmissionValidationError(f"Розмір білда ({build_size_mb} МБ) перевищує 500 МБ.")
+                raise SubmissionValidationError(
+                    f"Розмір білда ({build_size_mb} МБ) перевищує 500 МБ."
+                )
             sub.build_size_mb = build_size_mb
 
         return sub
 
-    def get_submission(self, submission_id: str) -> Optional[Submission]:
+    def get_submission(self, submission_id: str) -> Submission | None:
+        """Return a submission by its unique identifier, or ``None`` if absent."""
         return self._submissions.get(submission_id)
 
-    def list_submissions_by_jam(self, jam_id: str) -> List[Submission]:
+    def list_submissions_by_jam(self, jam_id: str) -> list[Submission]:
+        """Return all submissions belonging to ``jam_id``."""
         return [s for s in self._submissions.values() if s.jam_id == jam_id]

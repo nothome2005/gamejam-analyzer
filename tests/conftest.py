@@ -1,19 +1,22 @@
-import sys
 import os
+import sys
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from datetime import datetime, timezone, timedelta
 
 # Ensure src/ is on sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+
 @pytest.fixture
 def sample_jam_dates():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return {
         "start_time": now + timedelta(days=1),
         "submission_deadline": now + timedelta(days=3),
-        "review_deadline": now + timedelta(days=5)
+        "review_deadline": now + timedelta(days=5),
     }
+
 
 @pytest.fixture
 def valid_sha256():

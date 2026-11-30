@@ -1,4 +1,4 @@
 from .models import Evaluation, EvaluationCreate
-from .service import EvaluationService, EvaluationError
+from .service import EvaluationError, EvaluationService
 
-__all__ = ["Evaluation", "EvaluationCreate", "EvaluationService", "EvaluationError"]
+__all__ = ["Evaluation", "EvaluationCreate", "EvaluationError", "EvaluationService"]

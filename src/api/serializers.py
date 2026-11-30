@@ -1,13 +1,13 @@
-# -*- coding: utf-8 -*-
 """
 Уніфіковані серіалізатори доменних сутностей у DTO-словники REST API.
 Відокремлює логіку представлення даних (Presentation Layer) від контролерів маршрутизації.
 """
 
-from src.jams.models import Jam
-from src.teams.models import Team
-from src.submissions.models import Submission
 from src.evaluations.models import Evaluation
+from src.jams.models import Jam
+from src.submissions.models import Submission
+from src.teams.models import Team
+
 
 def serialize_jam(jam: Jam) -> dict:
     """Серіалізація картки джему у формат OpenAPI JamResponse."""
@@ -15,23 +15,32 @@ def serialize_jam(jam: Jam) -> dict:
         "id": jam.id,
         "title": jam.title,
         "theme": jam.theme,
-        "start_time": jam.start_time.isoformat() if hasattr(jam.start_time, "isoformat") else str(jam.start_time),
-        "submission_deadline": jam.submission_deadline.isoformat() if hasattr(jam.submission_deadline, "isoformat") else str(jam.submission_deadline),
-        "review_deadline": jam.review_deadline.isoformat() if hasattr(jam.review_deadline, "isoformat") else str(jam.review_deadline),
+        "start_time": jam.start_time.isoformat()
+        if hasattr(jam.start_time, "isoformat")
+        else str(jam.start_time),
+        "submission_deadline": jam.submission_deadline.isoformat()
+        if hasattr(jam.submission_deadline, "isoformat")
+        else str(jam.submission_deadline),
+        "review_deadline": jam.review_deadline.isoformat()
+        if hasattr(jam.review_deadline, "isoformat")
+        else str(jam.review_deadline),
         "status": jam.status.value if hasattr(jam.status, "value") else str(jam.status),
-        "penalty_per_hour_percent": jam.penalty_per_hour_percent
+        "penalty_per_hour_percent": jam.penalty_per_hour_percent,
     }
 
-def serialize_team(team: Team, invite_code: str = None) -> dict:
+
+def serialize_team(team: Team, invite_code: str | None = None) -> dict:
     """Серіалізація даних команди та списку спеціалізацій у TeamResponse."""
     members_data = []
     for m in team.members:
-        members_data.append({
-            "user_id": m.user_id,
-            "name": getattr(m, "username", None) or getattr(m, "name", m.user_id),
-            "username": getattr(m, "username", None) or getattr(m, "name", m.user_id),
-            "specialization": m.specialization
-        })
+        members_data.append(
+            {
+                "user_id": m.user_id,
+                "name": getattr(m, "username", None) or getattr(m, "name", m.user_id),
+                "username": getattr(m, "username", None) or getattr(m, "name", m.user_id),
+                "specialization": m.specialization,
+            }
+        )
     code = invite_code or f"INV-{team.id.replace('team-', '')[:6].upper()}"
     return {
         "id": team.id,
@@ -39,8 +48,9 @@ def serialize_team(team: Team, invite_code: str = None) -> dict:
         "jam_id": team.jam_id,
         "captain_id": team.captain_id,
         "invite_code": code,
-        "members": members_data
+        "members": members_data,
     }
+
 
 def serialize_submission(sub: Submission) -> dict:
     """Серіалізація конкурсної роботи та аудиторських полів у SubmissionResponse."""
@@ -63,8 +73,9 @@ def serialize_submission(sub: Submission) -> dict:
         "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
         "is_late": sub.is_late,
         "late_minutes": sub.late_minutes,
-        "penalty_points": sub.penalty_points
+        "penalty_points": sub.penalty_points,
     }
+
 
 def serialize_catalog_project(sub: Submission) -> dict:
     """Серіалізація проєкту для публічного каталогу (OpenAPI CatalogProjectItem)."""
@@ -78,8 +89,9 @@ def serialize_catalog_project(sub: Submission) -> dict:
         "genres": getattr(sub, "genres", []) or [],
         "build_url": sub.build_url,
         "build_size_mb": sub.build_size_mb,
-        "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None
+        "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
     }
+
 
 def serialize_evaluation(ev: Evaluation) -> dict:
     """Серіалізація оцінки журі у EvaluationResponse."""
@@ -93,5 +105,5 @@ def serialize_evaluation(ev: Evaluation) -> dict:
         "audio_score": ev.audio,
         "weighted_average": ev.average_score,
         "average_score": ev.average_score,
-        "feedback_comment": ev.comment
+        "feedback_comment": ev.comment,
     }

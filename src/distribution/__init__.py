@@ -1,3 +1,3 @@
-from .service import validate_build_distribution, DistributionError
+from .service import DistributionError, validate_build_distribution
 
-__all__ = ["validate_build_distribution", "DistributionError"]
+__all__ = ["DistributionError", "validate_build_distribution"]

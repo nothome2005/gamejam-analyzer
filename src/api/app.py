@@ -1,45 +1,43 @@
-# -*- coding: utf-8 -*-
 """
 Головний серверний додаток REST API інформаційної системи «Game Jam Analyzer».
 Реалізовано на FastAPI за стандартами OpenAPI 3.0.3 та RFC 7807 (Problem Details).
 """
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.middleware import StructuredLoggingMiddleware
 from src.api.errors import (
     ProblemDetailsException,
-    problem_exception_handler,
-    validation_exception_handler,
+    access_denied_handler,
     domain_validation_handler,
+    problem_exception_handler,
     team_conflict_handler,
-    access_denied_handler
+    validation_exception_handler,
 )
-from src.jams.service import JamValidationError
-from src.teams.service import TeamValidationError
-from src.submissions.validators import SubmissionValidationError
-from src.evaluations.service import EvaluationError
-from src.auth.rbac import AccessDeniedError
-
+from src.api.middleware import StructuredLoggingMiddleware
 from src.api.routers import (
+    analytics,
+    catalog,
+    evaluations,
     health,
     jams,
-    teams,
-    submissions,
-    evaluations,
     leaderboard,
-    analytics,
-    catalog
+    submissions,
+    teams,
 )
+from src.auth.rbac import AccessDeniedError
+from src.evaluations.service import EvaluationError
+from src.jams.service import JamValidationError
+from src.submissions.validators import SubmissionValidationError
+from src.teams.service import TeamValidationError
 
 app = FastAPI(
     title="Game Jam Analyzer REST API",
     description="Офіційне серверне REST API інформаційної системи обліку та аналізу ігрових джемів.",
     version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
 )
 
 # 1. Підключення CORS

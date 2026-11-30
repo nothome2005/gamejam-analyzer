@@ -1,3 +1,3 @@
-from .logger import AuditLogger, AuditEntry
+from .logger import AuditEntry, AuditLogger
 
-__all__ = ["AuditLogger", "AuditEntry"]
+__all__ = ["AuditEntry", "AuditLogger"]

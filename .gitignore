@@ -89,3 +89,5 @@ $RECYCLE.BIN/
 
 # Local artifacts & screenshots
 screenshots/
+gui_app/data/
+

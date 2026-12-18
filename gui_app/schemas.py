@@ -1,0 +1,167 @@
+"""Pydantic schemas for the Game Jam Analyzer Studio GUI and AI/LLM scanner."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+VALID_GENRES: tuple[str, ...] = (
+    "Action",
+    "Adventure",
+    "Horror",
+    "Platformer",
+    "Puzzle",
+    "RPG",
+    "Roguelike",
+    "Simulation",
+    "Strategy",
+    "Visual Novel",
+)
+
+
+class LLMProvider(StrEnum):
+    """Supported AI/LLM extraction backends."""
+
+    AUTO = "auto"
+    GEMINI = "gemini"
+    OPENAI_COMPAT = "openai_compat"
+    HEURISTIC = "heuristic"
+
+
+class LLMConfig(BaseModel):
+    """Runtime LLM configuration (never persisted with raw secrets to git)."""
+
+    provider: LLMProvider = LLMProvider.AUTO
+    model: str = "gemini-4-hydrogen"
+    api_key: str | None = Field(default=None, description="Optional API key override for session.")
+    base_url: str = Field(
+        default="http://127.0.0.1:11434/v1",
+        description="OpenAI-compatible endpoint (Ollama, LM Studio, OpenRouter, etc.).",
+    )
+
+
+class ParsedSubmissionCandidate(BaseModel):
+    """Game project discovered on a jam page that can be imported as a submission."""
+
+    title: str = Field(..., min_length=1, max_length=150)
+    team_name: str = Field(default="Indie Team", max_length=50)
+    engine: str = Field(default="Custom / Unknown", max_length=80)
+    genres: list[str] = Field(default_factory=list)
+    git_url: str = Field(default="https://github.com/example/jam-game.git")
+    commit_hash: str = Field(default="0000000000000000000000000000000000000000")
+    build_url: str = Field(default="")
+    build_size_mb: float = Field(default=50.0, ge=0.1, le=500.0)
+    assets: list[str] = Field(default_factory=list)
+
+
+class ParsedJamExtraction(BaseModel):
+    """Structured output schema requested directly from the LLM."""
+
+    title: str = Field(description="Game jam event title (3-100 chars).")
+    theme: str = Field(description="Main theme or prompt of the jam.")
+    description: str = Field(default="", description="Short summary of the game jam.")
+    rules_summary: str = Field(default="", description="Key submission/eligibility rules.")
+    prize_info: str = Field(default="", description="Prizes or awards if mentioned.")
+    start_time_iso: str | None = Field(
+        default=None, description="ISO 8601 UTC start datetime if found, else null."
+    )
+    submission_deadline_iso: str | None = Field(
+        default=None, description="ISO 8601 UTC submission deadline if found, else null."
+    )
+    review_deadline_iso: str | None = Field(
+        default=None, description="ISO 8601 UTC voting/judging deadline if found, else null."
+    )
+    penalty_per_hour_percent: float = Field(
+        default=5.0,
+        ge=0.0,
+        le=100.0,
+        description="Suggested late penalty % per hour (default 5.0).",
+    )
+    engines_mentioned: list[str] = Field(
+        default_factory=list, description="Game engines mentioned (Unity, Godot, Unreal, etc.)."
+    )
+    recommended_genres: list[str] = Field(
+        default_factory=list,
+        description="Up to 3 genres from the normative taxonomy.",
+    )
+    confidence_score: float = Field(
+        default=0.65,
+        ge=0.0,
+        le=1.0,
+        description="Extraction confidence in [0.0, 1.0].",
+    )
+    detected_projects: list[ParsedSubmissionCandidate] = Field(
+        default_factory=list, description="Optional list of discovered game submissions."
+    )
+    warnings: list[str] = Field(
+        default_factory=list, description="Missing or inferred fields the user should review."
+    )
+
+
+class ParsedJamResult(BaseModel):
+    """Normalized scan result ready for human review and one-click API import."""
+
+    scan_id: str
+    source_url: str
+    provider_used: str
+    model_used: str
+    scraped_title: str = ""
+    scraped_excerpt: str = ""
+    links_found: int = 0
+    title: str
+    theme: str
+    description: str = ""
+    rules_summary: str = ""
+    prize_info: str = ""
+    start_time: str
+    submission_deadline: str
+    review_deadline: str
+    penalty_per_hour_percent: float = 5.0
+    engines_mentioned: list[str] = Field(default_factory=list)
+    recommended_genres: list[str] = Field(default_factory=list)
+    confidence_score: float = 0.65
+    detected_projects: list[ParsedSubmissionCandidate] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    created_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
+    imported_jam_id: str | None = None
+
+
+class ScanRequest(BaseModel):
+    """Request to scan a single game jam URL or raw pasted text."""
+
+    url: str | None = None
+    raw_text: str | None = None
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+
+
+class BatchScanRequest(BaseModel):
+    """Request to scan multiple game jam URLs sequentially."""
+
+    urls: list[str] = Field(..., min_length=1, max_length=10)
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+
+
+class ImportJamRequest(BaseModel):
+    """Human-reviewed payload to import a parsed jam (and optional projects) into the API."""
+
+    scan_id: str | None = None
+    title: str = Field(..., min_length=3, max_length=100)
+    theme: str = Field(..., min_length=1, max_length=200)
+    start_time: str
+    submission_deadline: str
+    review_deadline: str
+    penalty_per_hour_percent: float = Field(default=5.0, ge=0.0, le=100.0)
+    activate_immediately: bool = True
+    import_projects: bool = False
+    projects: list[ParsedSubmissionCandidate] = Field(default_factory=list)
+
+
+def default_schedule() -> tuple[str, str, str]:
+    """Return sensible future UTC schedule satisfying start < submission < review."""
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    start = now + timedelta(days=1)
+    sub_dl = start + timedelta(days=3)
+    rev_dl = sub_dl + timedelta(days=2)
+    return start.isoformat(), sub_dl.isoformat(), rev_dl.isoformat()

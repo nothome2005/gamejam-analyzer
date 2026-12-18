@@ -24,7 +24,120 @@
   --radius-md: 6px;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
   --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.06);
+  --chart-track: #efefef;
+  --chart-label: #222222;
+  --chart-val: #606060;
+  color-scheme: light;
 }
+
+/* Authentic itch.io-inspired Dark Mode (Warm Charcoal + Coral #FA5C5C) */
+html[data-theme="dark"] {
+  --coral-soft: #3a1f22;
+  --coral-border: #7f2d34;
+  --ink: #f0f0f0;
+  --ink-2: #d4d4d4;
+  --muted: #a3a3a3;
+  --muted-light: #808080;
+  --bg: #181818;
+  --surface: #222222;
+  --surface-alt: #282828;
+  --border: #383838;
+  --border-strong: #4a4a4a;
+  --amber-soft: #352811;
+  --green-soft: #132e1e;
+  --red-soft: #3a1b1b;
+  --red-ink: #fca5a5;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 3px 10px rgba(0, 0, 0, 0.42);
+  --chart-track: #333333;
+  --chart-label: #f0f0f0;
+  --chart-val: #b0b0b0;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] .site-header,
+html[data-theme="dark"] .site-footer,
+html[data-theme="dark"] .browse-main,
+html[data-theme="dark"] .paper-card,
+html[data-theme="dark"] .section-hero,
+html[data-theme="dark"] .jam-card,
+html[data-theme="dark"] .promo-box,
+html[data-theme="dark"] .sub-card,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] dialog {
+  background: var(--surface);
+  border-color: var(--border);
+}
+html[data-theme="dark"] .browse-sidebar { background: var(--bg); border-color: var(--border); }
+html[data-theme="dark"] .browse-header,
+html[data-theme="dark"] .tab-strip,
+html[data-theme="dark"] .import-bar,
+html[data-theme="dark"] .dialog-head,
+html[data-theme="dark"] .criterion-row { border-color: var(--border); }
+html[data-theme="dark"] .api-dot-wrap,
+html[data-theme="dark"] .jam-dates code,
+html[data-theme="dark"] .meta-bar,
+html[data-theme="dark"] .callout-box,
+html[data-theme="dark"] .mono-box,
+html[data-theme="dark"] .proj-row,
+html[data-theme="dark"] .act-row,
+html[data-theme="dark"] .itch-table th,
+html[data-theme="dark"] .icon-close {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--ink);
+}
+html[data-theme="dark"] .role-pill,
+html[data-theme="dark"] .hdr-btn,
+html[data-theme="dark"] .btn-outline,
+html[data-theme="dark"] .genre-chip,
+html[data-theme="dark"] .score-btn,
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="url"],
+html[data-theme="dark"] input[type="password"],
+html[data-theme="dark"] input[type="number"],
+html[data-theme="dark"] input[type="search"],
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background: #1b1b1b;
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+html[data-theme="dark"] .genre-flag,
+html[data-theme="dark"] .tag-pill {
+  background: #2f2f2f;
+  border-color: #444444;
+  color: #e5e5e5;
+}
+html[data-theme="dark"] .genre-flag.coral,
+html[data-theme="dark"] .tag-coral {
+  background: var(--coral-soft);
+  border-color: var(--coral-border);
+  color: #ff9b9b;
+}
+html[data-theme="dark"] .tag-green,
+html[data-theme="dark"] .notice-ok { background: var(--green-soft); color: #86efac; border-color: #1f6f42; }
+html[data-theme="dark"] .tag-warn,
+html[data-theme="dark"] .notice-warn { background: var(--amber-soft); color: #fcd34d; border-color: #92600e; }
+html[data-theme="dark"] .tag-danger,
+html[data-theme="dark"] .notice-danger { background: var(--red-soft); color: #fca5a5; border-color: #991b1b; }
+html[data-theme="dark"] .facet-btn:hover { background: #262626; }
+html[data-theme="dark"] .facet-btn.active { background: var(--surface); color: var(--coral); }
+html[data-theme="dark"] .itch-table td { border-color: #2f2f2f; }
+html[data-theme="dark"] .itch-table tbody tr:hover { background: #2a2a2a; }
+html[data-theme="dark"] .empty-box { border-color: #404040; }
+html[data-theme="dark"] .divider { background: var(--border); }
+html[data-theme="dark"] .meter { background: #333333; }
+html[data-theme="dark"] .btn-dark { background: #404040; border-color: #4a4a4a; }
+html[data-theme="dark"] .btn-dark:hover { background: #525252; }
+html[data-theme="dark"] .btn-danger { background: #3a1b1b; color: #fca5a5; border-color: #7f1d1d; }
+html[data-theme="dark"] .toast { background: #303030; border: 1px solid #4a4a4a; border-left: 5px solid var(--coral); }
+html[data-theme="dark"] :is(:user-invalid, .user-invalid-fallback) { background: #3a1b1b; border-color: #ef4444; }
+html[data-theme="dark"] .game-cell-title:hover,
+html[data-theme="dark"] .nav-link:hover,
+html[data-theme="dark"] .hdr-btn:hover,
+html[data-theme="dark"] .role-pill:hover { color: var(--coral); }
+html[data-theme="dark"] .nav-link[aria-current="page"] { color: #ffffff; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }

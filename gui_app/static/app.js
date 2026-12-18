@@ -29,6 +29,7 @@
   };
 
   const DRAFT_KEY = "gja_itch_submission_draft_v1";
+  const THEME_KEY = "gja_itch_theme_v1";
 
   const state = {
     view: "catalog",
@@ -666,10 +667,10 @@
       const y = 12 + i * 36;
       const bw = Math.max(8, Math.round((r.count / maxCount) * 240));
       return `
-        <text x="108" y="${y + 15}" text-anchor="end" fill="#222222" font-size="12" font-weight="700">${esc(r[labelKey])}</text>
-        <rect x="118" y="${y}" width="240" height="22" rx="3" fill="#efefef"/>
+        <text x="108" y="${y + 15}" text-anchor="end" fill="var(--chart-label, #222222)" font-size="12" font-weight="700">${esc(r[labelKey])}</text>
+        <rect x="118" y="${y}" width="240" height="22" rx="3" fill="var(--chart-track, #efefef)"/>
         <rect x="118" y="${y}" width="${bw}" height="22" rx="3" fill="${color}"/>
-        <text x="366" y="${y + 15}" fill="#606060" font-size="11.5" font-family="Consolas, monospace">${r.count} (${r.percentage}%)</text>`;
+        <text x="366" y="${y + 15}" fill="var(--chart-val, #606060)" font-size="11.5" font-family="Consolas, monospace">${r.count} (${r.percentage}%)</text>`;
     }).join("");
     container.innerHTML = `<svg viewBox="0 0 460 ${h}" width="100%" role="img" aria-label="Distribution chart">${bars}</svg>`;
   }
@@ -759,11 +760,30 @@
     }).join("");
   }
 
+  function applyTheme(theme) {
+    const mode = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = mode;
+    const btn = $("#btn-theme");
+    if (btn) btn.textContent = mode === "dark" ? "☀" : "☾";
+    try { localStorage.setItem(THEME_KEY, mode); } catch { /* ignore */ }
+  }
+
   // ── Init & Event Bindings ────────────────────────────────────────
   function init() {
+    let savedTheme = "light";
+    try {
+      savedTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    } catch { /* ignore */ }
+    applyTheme(savedTheme);
+
     renderFacetMenus();
     renderCriteria();
     loadDraft();
+
+    $("#btn-theme").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
 
     $$(".nav-link").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
     $("#brand-home").addEventListener("click", (e) => { e.preventDefault(); switchView("catalog"); });

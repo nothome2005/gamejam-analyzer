@@ -223,3 +223,68 @@ async def fetch_jam_page(
         text = content.decode(encoding, errors="replace")
         final_url = str(response.url)
         return parse_html_content(text, final_url)
+
+
+_SUBPAGE_HINTS = ("/rules", "/entries", "/submissions", "/about", "/faq", "/prizes", "/judging")
+
+
+async def fetch_jam_with_subpages(
+    url: str,
+    *,
+    follow_subpages: bool = True,
+    max_subpages: int = 2,
+    allow_private: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> ScrapedPage:
+    """Fetch a jam page and optionally enrich it with up to 2 same-origin subpages.
+
+    Follows links matching rules/entries/submissions/judging on the exact same host,
+    giving small local LLMs far richer context without risking SSRF or crawl loops.
+    """
+    main_page = await fetch_jam_page(url, allow_private=allow_private, transport=transport)
+    if not follow_subpages or max_subpages <= 0:
+        return main_page
+
+    origin_host = urlparse(main_page.url).netloc.lower()
+    origin_path = urlparse(main_page.url).path.rstrip("/")
+    visited = {main_page.url.rstrip("/")}
+    candidates: list[str] = []
+
+    for href, anchor in main_page.links:
+        norm = href.split("#")[0].split("?")[0].rstrip("/")
+        if norm in visited:
+            continue
+        parsed = urlparse(norm)
+        if parsed.netloc.lower() != origin_host:
+            continue
+        if origin_path and not parsed.path.startswith(origin_path):
+            continue
+        low_path = parsed.path.lower()
+        low_anchor = anchor.lower()
+        if any(h in low_path for h in _SUBPAGE_HINTS) or any(
+            k in low_anchor for k in ("rules", "entries", "submissions", "judging", "правил")
+        ):
+            visited.add(norm)
+            candidates.append(norm)
+        if len(candidates) >= max_subpages:
+            break
+
+    extra_sections: list[str] = []
+    extra_links = list(main_page.links)
+    seen_hrefs = {h for h, _ in extra_links}
+
+    for sub_url in candidates:
+        try:
+            sub = await fetch_jam_page(sub_url, allow_private=allow_private, transport=transport)
+        except Exception:
+            continue
+        extra_sections.append(f"\n\n--- SUBPAGE: {sub_url} ---\n{sub.text[:6000]}")
+        for h, a in sub.links:
+            if h not in seen_hrefs and len(extra_links) < 300:
+                seen_hrefs.add(h)
+                extra_links.append((h, a))
+
+    if extra_sections:
+        main_page.text = (main_page.text + "".join(extra_sections))[:28000]
+        main_page.links = extra_links
+    return main_page

@@ -17,15 +17,25 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api_client import GameJamAPIClient
-from .llm_parser import parse_jam_page
+from .llm_parser import parse_jam_page, parse_project_page, probe_llm_server
 from .schemas import (
+    LOCAL_LLM_PRESETS,
     VALID_GENRES,
     BatchScanRequest,
     ImportJamRequest,
+    LLMProbeRequest,
     ParsedJamResult,
+    ParsedProjectResult,
+    ProjectScanRequest,
     ScanRequest,
 )
-from .scraper import ScrapedPage, UnsafeURLError, fetch_jam_page, parse_html_content
+from .scraper import (
+    ScrapedPage,
+    UnsafeURLError,
+    fetch_jam_page,
+    fetch_jam_with_subpages,
+    parse_html_content,
+)
 from .storage import ScanHistoryStore
 
 
@@ -156,6 +166,15 @@ def create_gui_app(
     async def get_activity():
         return activity_log
 
+    # ── Local / Cloud LLM Presets & Probe ─────────────────────────────
+    @app.get("/api/gui/llm/presets")
+    async def get_llm_presets():
+        return LOCAL_LLM_PRESETS
+
+    @app.post("/api/gui/llm/probe")
+    async def probe_llm(req: LLMProbeRequest):
+        return await probe_llm_server(req)
+
     # ── AI / LLM Game Jam URL Scanner ─────────────────────────────────
     @app.post("/api/gui/scan", response_model=ParsedJamResult)
     async def scan_jam(req: ScanRequest):
@@ -169,8 +188,10 @@ def create_gui_app(
 
         try:
             if req.url and req.url.strip():
-                page = await fetch_jam_page(
-                    req.url.strip(), allow_private=app.state.allow_private_urls
+                page = await fetch_jam_with_subpages(
+                    req.url.strip(),
+                    follow_subpages=req.follow_subpages and req.llm.follow_subpages,
+                    allow_private=app.state.allow_private_urls,
                 )
             else:
                 raw = req.raw_text or ""
@@ -187,7 +208,7 @@ def create_gui_app(
                 content={
                     "detail": (
                         f"Не вдалося завантажити сторінку ({exc}). "
-                        "Ви можете скопіювати текст сторінки та вставити його у вкладку 'Сирий текст / HTML'."
+                        "Ви можете скопіювати текст сторінки та вставити його у вкладку 'Paste HTML / Text'."
                     )
                 },
             )
@@ -195,6 +216,37 @@ def create_gui_app(
         result = await parse_jam_page(page, req.llm)
         store.save_scan(result)
         record_activity("SCAN", result.source_url, 200, result.provider_used, 0.0)
+        return result
+
+    @app.post("/api/gui/scan-project", response_model=ParsedProjectResult)
+    async def scan_project(req: ProjectScanRequest):
+        """Parse a single game itch.io / GitHub page to auto-fill Submit Game."""
+        if not req.url and not req.raw_text:
+            return JSONResponse(
+                status_code=422,
+                content={"detail": "Вкажіть URL гри / репозиторію або вставте опис проєкту."},
+            )
+        try:
+            if req.url and req.url.strip():
+                page = await fetch_jam_page(
+                    req.url.strip(), allow_private=app.state.allow_private_urls
+                )
+            else:
+                raw = req.raw_text or ""
+                if "<html" in raw.lower() or "<div" in raw.lower():
+                    page = parse_html_content(raw, url="pasted://project-html")
+                else:
+                    first_line = raw.strip().splitlines()[0][:100] if raw.strip() else "Game"
+                    page = ScrapedPage(
+                        url="pasted://project-text", title=first_line, text=raw[:15000]
+                    )
+        except UnsafeURLError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
+        except httpx.HTTPError as exc:
+            return JSONResponse(status_code=502, content={"detail": f"Помилка завантаження: {exc}"})
+
+        result = await parse_project_page(page, req.llm)
+        record_activity("SCAN_GAME", result.source_url, 200, result.provider_used, 0.0)
         return result
 
     @app.post("/api/gui/scan/batch")

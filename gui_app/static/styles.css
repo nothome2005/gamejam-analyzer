@@ -849,6 +849,22 @@ dialog::backdrop { background: rgba(20, 20, 20, 0.55); overflow: hidden; overscr
   color: var(--muted);
 }
 
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.preset-btn {
+  padding: 4px 10px; border-radius: 3px; border: 1px solid var(--border-strong);
+  background: var(--surface-alt); color: var(--ink-2); font-family: inherit;
+  font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.preset-btn:hover { border-color: var(--coral); color: var(--coral); }
+.preset-btn.active { background: var(--coral); border-color: var(--coral); color: #fff; }
+.autofill-bar {
+  display: flex; gap: 8px; align-items: stretch;
+  padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px dashed var(--border);
+}
+.autofill-bar input { flex: 1; }
+html[data-theme="dark"] .preset-btn { background: #2a2a2a; border-color: #444; color: #e5e5e5; }
+html[data-theme="dark"] .preset-btn.active { background: var(--coral); border-color: var(--coral); color: #fff; }
+
 @media (max-width: 960px) {
   .itch-browse-layout, .two-col-asymmetric { grid-template-columns: 1fr; }
   .browse-sidebar { border-right: none; border-bottom: 1px solid #e0e0e0; }

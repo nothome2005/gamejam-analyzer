@@ -30,6 +30,7 @@
 
   const DRAFT_KEY = "gja_itch_submission_draft_v1";
   const THEME_KEY = "gja_itch_theme_v1";
+  const LLM_PREFS_KEY = "gja_itch_llm_prefs_v1";
 
   const state = {
     view: "catalog",
@@ -41,10 +42,13 @@
     evalScores: { gameplay_score: 4, theme_score: 4, visual_score: 4, audio_score: 4, code_quality: 4 },
     lastScan: null,
     jams: [],
+    presets: {},
     llm: {
       provider: "auto",
       model: "gemini-4-hydrogen",
       base_url: "http://127.0.0.1:11434/v1",
+      temperature: 0.1,
+      follow_subpages: true,
       api_key: "",
     },
   };
@@ -161,11 +165,62 @@
   function updateProviderBadge() {
     const labels = {
       auto: "Provider: Auto",
+      ollama: `Ollama: ${state.llm.model}`,
+      lmstudio: `LM Studio: ${state.llm.model}`,
+      llamacpp: `llama.cpp: ${state.llm.model}`,
+      basalt: `Basalt: ${state.llm.model}`,
+      openai_compat: `OpenAI-Compat: ${state.llm.model}`,
       gemini: `Gemini: ${state.llm.model || "gemini-4-hydrogen"}`,
-      openai_compat: `Ollama/OpenAI: ${state.llm.model || "local"}`,
       heuristic: "Heuristic (offline)",
     };
     $("#scanner-provider-badge").textContent = labels[state.llm.provider] || "Provider: Auto";
+  }
+
+  function loadLlmPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LLM_PREFS_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        state.llm.provider = saved.provider || "auto";
+        state.llm.model = saved.model || "gemini-4-hydrogen";
+        state.llm.base_url = saved.base_url || "http://127.0.0.1:11434/v1";
+        state.llm.temperature = Number(saved.temperature ?? 0.1);
+        state.llm.follow_subpages = saved.follow_subpages !== false;
+      }
+    } catch { /* ignore */ }
+  }
+
+  function saveLlmPrefs() {
+    try {
+      // Never persist API keys to localStorage
+      localStorage.setItem(LLM_PREFS_KEY, JSON.stringify({
+        provider: state.llm.provider,
+        model: state.llm.model,
+        base_url: state.llm.base_url,
+        temperature: state.llm.temperature,
+        follow_subpages: state.llm.follow_subpages,
+      }));
+    } catch { /* ignore */ }
+  }
+
+  async function loadPresets() {
+    const { ok, data } = await api("/api/gui/llm/presets");
+    if (!ok || !data) return;
+    state.presets = data;
+    const wrap = $("#llm-preset-buttons");
+    wrap.innerHTML = Object.entries(data).map(([key, p]) =>
+      `<button type="button" class="preset-btn ${state.llm.provider === key ? "active" : ""}" data-preset="${esc(key)}">${esc(p.label)}</button>`
+    ).join("");
+    wrap.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = state.presets[btn.dataset.preset];
+        if (!p) return;
+        $("#set-llm-provider").value = p.provider;
+        if (p.base_url) $("#set-llm-base").value = p.base_url;
+        if (p.default_model) $("#set-llm-model").value = p.default_model;
+        $("#llm-preset-hint").textContent = p.hint || "";
+        wrap.querySelectorAll(".preset-btn").forEach((x) => x.classList.toggle("active", x === btn));
+      });
+    });
   }
 
   function switchView(name) {
@@ -460,7 +515,11 @@
         return;
       }
 
-      const payload = { llm: state.llm };
+      const followSub = $("#scan-follow-subpages")?.checked !== false;
+      const payload = {
+        follow_subpages: followSub,
+        llm: { ...state.llm, follow_subpages: followSub },
+      };
       if (state.scanMode === "url") {
         payload.url = $("#scan-url-input").value.trim();
         if (!payload.url) { toast("Введіть URL сторінки джему.", "warn"); return; }
@@ -776,9 +835,11 @@
     } catch { /* ignore */ }
     applyTheme(savedTheme);
 
+    loadLlmPrefs();
     renderFacetMenus();
     renderCriteria();
     loadDraft();
+    loadPresets();
 
     $("#btn-theme").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -806,16 +867,58 @@
 
     // Settings dialog
     const settingsDlg = $("#settings-dialog");
-    $("#btn-open-settings").addEventListener("click", () => settingsDlg.showModal());
+    $("#btn-open-settings").addEventListener("click", () => {
+      $("#set-llm-provider").value = state.llm.provider;
+      $("#set-llm-model").value = state.llm.model;
+      $("#set-llm-base").value = state.llm.base_url;
+      $("#set-llm-temp").value = state.llm.temperature;
+      $("#set-llm-subpages").checked = state.llm.follow_subpages;
+      $("#llm-probe-status").hidden = true;
+      settingsDlg.showModal();
+    });
     $("#btn-close-settings").addEventListener("click", () => settingsDlg.close());
+    $("#btn-probe-llm").addEventListener("click", async () => {
+      const btn = $("#btn-probe-llm");
+      const box = $("#llm-probe-status");
+      btn.disabled = true;
+      box.hidden = false;
+      box.className = "notice";
+      box.textContent = "Checking server & loading models...";
+      const { ok, data } = await api("/api/gui/llm/probe", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: $("#set-llm-provider").value,
+          base_url: $("#set-llm-base").value.trim(),
+          api_key: $("#set-llm-key").value.trim() || null,
+        }),
+      });
+      btn.disabled = false;
+      if (ok && data.online) {
+        const models = data.models || [];
+        $("#llm-models-datalist").innerHTML = models.map((m) => `<option value="${esc(m)}"></option>`).join("");
+        if (models.length && !$("#set-llm-model").value) $("#set-llm-model").value = models[0];
+        else if (models.length && ["local-model", "local-gguf", "default"].includes($("#set-llm-model").value)) {
+          $("#set-llm-model").value = models[0];
+        }
+        box.className = "notice notice-ok";
+        box.textContent = `✓ Online (${data.latency_ms}ms) • ${models.length} model(s): ${models.slice(0, 4).join(", ") || "none listed"}`;
+      } else {
+        box.className = "notice notice-danger";
+        box.textContent = `✕ Offline: ${data?.error || "Connection failed"} (${data?.endpoint_used || ""})`;
+      }
+    });
     $("#settings-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       state.llm = {
         provider: $("#set-llm-provider").value,
         model: $("#set-llm-model").value.trim() || "gemini-4-hydrogen",
         base_url: $("#set-llm-base").value.trim() || "http://127.0.0.1:11434/v1",
+        temperature: Number($("#set-llm-temp").value ?? 0.1),
+        follow_subpages: $("#set-llm-subpages").checked,
         api_key: $("#set-llm-key").value.trim() || "",
       };
+      $("#scan-follow-subpages").checked = state.llm.follow_subpages;
+      saveLlmPrefs();
       await api("/api/gui/settings/connection", {
         method: "POST",
         body: JSON.stringify({
@@ -826,6 +929,34 @@
       settingsDlg.close();
       await refreshStatus();
       toast("Settings saved.", "ok");
+    });
+
+    // Auto-fill Submit Game from URL via LLM
+    $("#btn-autofill-proj").addEventListener("click", async () => {
+      const url = $("#proj-autofill-url").value.trim();
+      if (!url) return toast("Paste a game itch.io or GitHub URL first.", "warn");
+      const btn = $("#btn-autofill-proj");
+      btn.disabled = true;
+      btn.textContent = "⏳ Scanning...";
+      const { ok, data, status } = await api("/api/gui/scan-project", {
+        method: "POST",
+        body: JSON.stringify({ url, llm: state.llm }),
+      });
+      btn.disabled = false;
+      btn.textContent = "✦ Auto-Fill";
+      if (!ok) { toast(formatApiError(data, status), "err"); return; }
+      if (data.title) $("#sub-title").value = data.title;
+      if (data.engine) $("#sub-engine").value = data.engine;
+      if (data.git_url) $("#sub-git-url").value = data.git_url;
+      if (data.build_url) $("#sub-build-url").value = data.build_url;
+      if (data.build_size_mb) $("#sub-size").value = data.build_size_mb;
+      if (Array.isArray(data.genres) && data.genres.length) {
+        state.subGenres = data.genres.slice(0, 3);
+        renderFacetMenus();
+      }
+      updateSizeMeter();
+      saveDraft();
+      toast(`Auto-filled «${data.title}» (${data.provider_used})!`, "ok");
     });
 
     // Host a Jam dialog

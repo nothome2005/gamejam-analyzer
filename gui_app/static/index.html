@@ -191,7 +191,11 @@
 
             <div class="helper-row">
               <button type="button" class="link-btn" id="btn-fill-sample-scan">Try sample jam HTML (Arctic Code Jam 2027)</button>
-              <span class="muted">Engines: Gemini 4 Hydrogen • Ollama/OpenAI • Zero-key Heuristic</span>
+              <label class="check-label" style="font-size:12px;">
+                <input type="checkbox" id="scan-follow-subpages" checked />
+                <span>Deep scan <code>/rules</code> &amp; <code>/entries</code></span>
+              </label>
+              <span class="muted">Ollama • LM Studio • llama.cpp • Basalt • Gemini • Heuristic</span>
             </div>
           </form>
         </div>
@@ -300,6 +304,10 @@
 
         <div class="two-col-asymmetric">
           <div class="paper-card">
+            <div class="autofill-bar">
+              <input id="proj-autofill-url" type="url" placeholder="Paste game itch.io or GitHub URL to auto-fill via local LLM..." aria-label="URL гри для автозаповнення" />
+              <button type="button" class="btn btn-dark" id="btn-autofill-proj">✦ Auto-Fill</button>
+            </div>
             <form id="submit-project-form" class="form-stack" novalidate>
               <div class="grid-2">
                 <div class="field">
@@ -669,30 +677,49 @@
         </label>
 
         <div class="divider"></div>
-        <h3>AI / LLM Scanner Provider</h3>
+        <h3>AI / LLM Scanner Provider (Local &amp; Cloud)</h3>
+        <div class="preset-row" id="llm-preset-buttons" role="group" aria-label="Швидкі пресети LLM"></div>
+        <p class="hint" id="llm-preset-hint" style="margin:0;">Оберіть пресет або введіть власний OpenAI-сумісний URL.</p>
         <div class="field">
           <label for="set-llm-provider">Provider</label>
           <select id="set-llm-provider">
-            <option value="auto">Auto (Gemini → Ollama/OpenAI → Heuristic)</option>
+            <option value="auto">Auto (Gemini → Heuristic)</option>
+            <option value="ollama">Ollama (Local • :11434)</option>
+            <option value="lmstudio">LM Studio (Local • :1234)</option>
+            <option value="llamacpp">llama.cpp llama-server (:8081)</option>
+            <option value="basalt">Basalt (OpenAI-compat • :8000)</option>
+            <option value="openai_compat">Custom OpenAI-Compatible (/v1)</option>
             <option value="gemini">Google Gemini (Interactions API)</option>
-            <option value="openai_compat">OpenAI-compatible / Ollama</option>
             <option value="heuristic">Built-in Heuristic (zero-key offline)</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="set-llm-base">Base URL (Ollama / LM Studio / llama.cpp / Basalt)</label>
+          <div class="scan-url-row">
+            <input id="set-llm-base" type="url" value="http://127.0.0.1:11434/v1" />
+            <button type="button" class="btn btn-outline" id="btn-probe-llm">Test &amp; Load Models</button>
+          </div>
+          <div id="llm-probe-status" class="notice" hidden></div>
         </div>
         <div class="grid-2">
           <div class="field">
             <label for="set-llm-model">Model</label>
-            <input id="set-llm-model" type="text" value="gemini-4-hydrogen" />
+            <input id="set-llm-model" type="text" list="llm-models-datalist" value="gemini-4-hydrogen" />
+            <datalist id="llm-models-datalist"></datalist>
           </div>
           <div class="field">
-            <label for="set-llm-base">Base URL (Ollama/OpenAI)</label>
-            <input id="set-llm-base" type="url" value="http://127.0.0.1:11434/v1" />
+            <label for="set-llm-temp">Temperature (0.0–0.2 best for JSON)</label>
+            <input id="set-llm-temp" type="number" step="0.05" min="0" max="1.5" value="0.1" />
           </div>
         </div>
         <div class="field">
-          <label for="set-llm-key">API Key (session only — never saved to Git)</label>
-          <input id="set-llm-key" type="password" autocomplete="off" placeholder="Optional — leave blank for env var or Heuristic mode" />
+          <label for="set-llm-key">API Key (session only — never saved to Git or disk)</label>
+          <input id="set-llm-key" type="password" autocomplete="off" placeholder="Not needed for Ollama / LM Studio / llama.cpp / Basalt" />
         </div>
+        <label class="check-label">
+          <input type="checkbox" id="set-llm-subpages" checked />
+          <span>Follow up to 2 same-origin subpages (<code>/rules</code>, <code>/entries</code>) for local LLMs</span>
+        </label>
         <div class="row-actions end">
           <button type="button" class="btn btn-outline" id="btn-close-settings">Cancel</button>
           <button type="submit" class="btn btn-coral">Save Settings</button>

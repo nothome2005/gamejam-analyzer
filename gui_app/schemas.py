@@ -26,8 +26,65 @@ class LLMProvider(StrEnum):
 
     AUTO = "auto"
     GEMINI = "gemini"
+    OLLAMA = "ollama"
+    LMSTUDIO = "lmstudio"
+    LLAMACPP = "llamacpp"
+    BASALT = "basalt"
     OPENAI_COMPAT = "openai_compat"
     HEURISTIC = "heuristic"
+
+
+LOCAL_LLM_PRESETS: dict[str, dict[str, str]] = {
+    "ollama": {
+        "label": "Ollama (Local)",
+        "provider": "ollama",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "default_model": "qwen2.5:7b-instruct",
+        "hint": "Запуск: ollama run qwen2.5:7b-instruct (порт 11434)",
+    },
+    "lmstudio": {
+        "label": "LM Studio",
+        "provider": "lmstudio",
+        "base_url": "http://127.0.0.1:1234/v1",
+        "default_model": "local-model",
+        "hint": "Увімкніть Local Server у LM Studio (порт 1234, CORS ON)",
+    },
+    "llamacpp": {
+        "label": "llama.cpp (llama-server)",
+        "provider": "llamacpp",
+        "base_url": "http://127.0.0.1:8081/v1",
+        "default_model": "local-gguf",
+        "hint": "Запуск: llama-server -m model.gguf --port 8081 -c 8192",
+    },
+    "basalt": {
+        "label": "Basalt (OpenAI-compat)",
+        "provider": "basalt",
+        "base_url": "http://127.0.0.1:8000/v1",
+        "default_model": "default",
+        "hint": "Локальний сервер Basalt / vLLM / KoboldCpp з API /v1/chat/completions",
+    },
+    "openai_compat": {
+        "label": "Custom OpenAI-Compatible",
+        "provider": "openai_compat",
+        "base_url": "http://127.0.0.1:8080/v1",
+        "default_model": "local-model",
+        "hint": "Jan, LocalAI, OpenRouter, vLLM або будь-який сумісний /v1 ендпоінт",
+    },
+    "gemini": {
+        "label": "Google Gemini (Cloud)",
+        "provider": "gemini",
+        "base_url": "",
+        "default_model": "gemini-4-hydrogen",
+        "hint": "Потрібен GEMINI_API_KEY (Interactions API)",
+    },
+    "heuristic": {
+        "label": "Heuristic (Zero-Key Offline)",
+        "provider": "heuristic",
+        "base_url": "",
+        "default_model": "builtin-heuristic-v1",
+        "hint": "Працює миттєво без нейронок (JSON-LD, OpenGraph, дати, жанри)",
+    },
+}
 
 
 class LLMConfig(BaseModel):
@@ -38,8 +95,67 @@ class LLMConfig(BaseModel):
     api_key: str | None = Field(default=None, description="Optional API key override for session.")
     base_url: str = Field(
         default="http://127.0.0.1:11434/v1",
-        description="OpenAI-compatible endpoint (Ollama, LM Studio, OpenRouter, etc.).",
+        description="OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp, Basalt, etc.).",
     )
+    temperature: float = Field(default=0.1, ge=0.0, le=1.5)
+    follow_subpages: bool = Field(
+        default=True,
+        description="Fetch up to 2 same-origin /rules or /entries links for richer context.",
+    )
+    timeout_sec: float = Field(default=60.0, ge=5.0, le=300.0)
+
+
+class LLMProbeRequest(BaseModel):
+    """Request to test connectivity and list models on a local/remote LLM server."""
+
+    provider: LLMProvider = LLMProvider.OLLAMA
+    base_url: str = "http://127.0.0.1:11434/v1"
+    api_key: str | None = None
+
+
+class ProjectScanRequest(BaseModel):
+    """Request to scan a single game/repo URL or raw text to auto-fill Submit Game."""
+
+    url: str | None = None
+    raw_text: str | None = None
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+
+
+class ParsedProjectExtraction(BaseModel):
+    """Structured extraction schema for a single game submission."""
+
+    title: str = Field(description="Game title.")
+    engine: str = Field(default="Custom", description="Game engine (Godot, Unity, Unreal, etc.).")
+    genres: list[str] = Field(default_factory=list, description="Up to 3 normative genres.")
+    git_url: str | None = Field(default=None, description="Public GitHub/GitLab URL if found.")
+    build_url: str | None = Field(default=None, description="Itch.io/GameJolt/WebGL URL if found.")
+    build_size_mb: float | None = Field(
+        default=None, ge=0.1, le=500.0, description="Estimated build size in MB if mentioned."
+    )
+    assets: list[str] = Field(
+        default_factory=list, description="Mentioned third-party assets or libraries."
+    )
+    summary: str = Field(default="", description="Short 1-2 sentence description.")
+    confidence_score: float = Field(default=0.65, ge=0.0, le=1.0)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ParsedProjectResult(BaseModel):
+    """Normalized game auto-fill payload ready for Submit Game form."""
+
+    source_url: str
+    provider_used: str
+    model_used: str
+    title: str
+    engine: str
+    genres: list[str] = Field(default_factory=list)
+    git_url: str = ""
+    build_url: str = ""
+    build_size_mb: float = 50.0
+    assets: list[str] = Field(default_factory=list)
+    summary: str = ""
+    confidence_score: float = 0.65
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ParsedSubmissionCandidate(BaseModel):
@@ -133,6 +249,7 @@ class ScanRequest(BaseModel):
 
     url: str | None = None
     raw_text: str | None = None
+    follow_subpages: bool = True
     llm: LLMConfig = Field(default_factory=LLMConfig)
 
 

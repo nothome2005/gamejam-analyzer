@@ -81,18 +81,22 @@ def build() -> None:
         "  - Built-in Heuristic Parser works offline with zero API keys.\n"
         "  - For Google Gemini (gemini-4-hydrogen): set GEMINI_API_KEY env var or paste\n"
         "    it inside the app's Settings dialog (kept in browser memory only).\n"
-        "  - For local Ollama: choose OpenAI-compatible/Ollama in Settings\n"
-        "    (default URL: http://127.0.0.1:11434/v1).\n\n"
+        "  - For local LLMs (Ollama / LM Studio / llama.cpp / Basalt):\n"
+        "    open Settings -> click a preset -> Test & Load Models -> Save.\n"
+        "    See LOCAL_LLM_GUIDE.md for exact launch commands and tips.\n\n"
         "Scan history is stored locally in %APPDATA%\\GameJamAnalyzer\\scanner_history.db\n"
     )
     readme_file = DIST_DIR / "README_WINDOWS.txt"
     readme_file.write_text(readme_txt, encoding="utf-8")
 
+    guide_file = ROOT / "gui_app" / "LOCAL_LLM_GUIDE.md"
     with zipfile.ZipFile(
         PORTABLE_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
     ) as zf:
         zf.write(exe_path, arcname=f"{APP_NAME}.exe")
         zf.write(readme_file, arcname="README_WINDOWS.txt")
+        if guide_file.exists():
+            zf.write(guide_file, arcname="LOCAL_LLM_GUIDE.md")
 
     print(f"[Build] EXE size: {exe_path.stat().st_size / (1024 * 1024):.1f} MB -> {exe_path}")
     print(

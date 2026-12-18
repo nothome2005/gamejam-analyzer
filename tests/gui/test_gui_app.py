@@ -10,9 +10,22 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from gui_app.llm_parser import heuristic_extract, parse_jam_page, parse_with_openai_compat
-from gui_app.schemas import VALID_GENRES, LLMConfig, LLMProvider
-from gui_app.scraper import ScrapedPage, UnsafeURLError, parse_html_content, validate_public_url
+from gui_app.llm_parser import (
+    clean_and_extract_json,
+    heuristic_extract,
+    parse_jam_page,
+    parse_project_page,
+    parse_with_openai_compat,
+    probe_llm_server,
+)
+from gui_app.schemas import VALID_GENRES, LLMConfig, LLMProbeRequest, LLMProvider
+from gui_app.scraper import (
+    ScrapedPage,
+    UnsafeURLError,
+    fetch_jam_with_subpages,
+    parse_html_content,
+    validate_public_url,
+)
 from gui_app.server import create_gui_app
 from gui_app.storage import ScanHistoryStore
 from src.api.app import app as upstream_app
@@ -319,3 +332,192 @@ def test_gui_scan_rejects_ssrf_url(gui_client: TestClient):
         json={"url": "http://127.0.0.1:8000/health", "llm": {"provider": "heuristic"}},
     )
     assert r.status_code == 400
+
+
+# ── Local LLM Enhancements (Ollama / LM Studio / llama.cpp / Basalt) ─
+def test_clean_and_extract_json_handles_think_tags_and_trailing_commas():
+    messy = (
+        "<think>Let me analyze the jam carefully...</think>\n"
+        "Here is your JSON:\n"
+        "```json\n"
+        '{"title": "Basalt Jam", "genres": ["Puzzle",],}\n'
+        "```\nHope this helps!"
+    )
+    cleaned = clean_and_extract_json(messy)
+    data = json.loads(cleaned)
+    assert data["title"] == "Basalt Jam"
+    assert data["genres"] == ["Puzzle"]
+
+
+@pytest.mark.anyio
+async def test_local_llm_downgrades_response_format_and_repairs_json():
+    calls: list[dict] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode())
+        calls.append(body)
+        # Reject json_schema (like older llama.cpp / Basalt)
+        if body.get("response_format", {}).get("type") == "json_schema":
+            return httpx.Response(400, json={"error": "json_schema unsupported"})
+        # First valid completion returns broken JSON missing required 'theme'
+        if len(calls) == 2:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": '<think>hmm</think>{"title": "Local Jam"}'}}
+                    ]
+                },
+            )
+        # Second (repair) turn fixes it
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "title": "Local Jam Repaired",
+                                    "theme": "Clockwork",
+                                    "recommended_genres": ["Strategy"],
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    page = ScrapedPage(url="https://example.com/local", title="Local", text="Clockwork")
+    cfg = LLMConfig(
+        provider=LLMProvider.LLAMACPP,
+        base_url="http://127.0.0.1:8081/v1",
+        model="qwen2.5-7b-gguf",
+    )
+    res = await parse_jam_page(page, cfg, openai_transport=httpx.MockTransport(handler))
+    assert res.provider_used == "llamacpp"
+    assert res.title == "Local Jam Repaired"
+    assert res.theme == "Clockwork"
+    assert res.recommended_genres == ["Strategy"]
+    assert len(calls) == 3  # 400 downgrade + broken attempt + repair retry
+
+
+@pytest.mark.anyio
+async def test_probe_llm_server_openai_and_ollama_fallback():
+    async def openai_ok(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "qwen2.5-7b-instruct"}]})
+        return httpx.Response(404)
+
+    res = await probe_llm_server(
+        LLMProbeRequest(provider=LLMProvider.LMSTUDIO, base_url="http://127.0.0.1:1234/v1"),
+        transport=httpx.MockTransport(openai_ok),
+    )
+    assert res["online"] is True
+    assert res["models"] == ["qwen2.5-7b-instruct"]
+
+    async def ollama_fallback(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]})
+        return httpx.Response(404)
+
+    res2 = await probe_llm_server(
+        LLMProbeRequest(provider=LLMProvider.OLLAMA, base_url="http://127.0.0.1:11434"),
+        transport=httpx.MockTransport(ollama_fallback),
+    )
+    assert res2["online"] is True
+    assert res2["models"] == ["qwen3:8b"]
+
+
+@pytest.mark.anyio
+async def test_fetch_jam_with_subpages_same_origin_only():
+    pages = {
+        "https://itch.io/jam/cool": (
+            "<html><title>Cool Jam</title><body>"
+            '<a href="/jam/cool/rules">Rules</a>'
+            '<a href="https://evil.example.com/rules">Other</a>'
+            "</body></html>"
+        ),
+        "https://itch.io/jam/cool/rules": (
+            "<html><title>Rules</title><body><p>Late penalty: 10% per hour.</p></body></html>"
+        ),
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        html = pages.get(str(request.url))
+        if html is None:
+            return httpx.Response(404)
+        return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+    page = await fetch_jam_with_subpages(
+        "https://itch.io/jam/cool",
+        follow_subpages=True,
+        allow_private=True,
+        transport=httpx.MockTransport(handler),
+    )
+    assert "Late penalty: 10% per hour" in page.text
+    assert "evil.example.com" not in page.text
+
+
+@pytest.mark.anyio
+async def test_parse_project_page_and_presets_endpoint(gui_client: TestClient):
+    presets = gui_client.get("/api/gui/llm/presets")
+    assert presets.status_code == 200
+    keys = set(presets.json().keys())
+    assert {
+        "ollama",
+        "lmstudio",
+        "llamacpp",
+        "basalt",
+        "openai_compat",
+        "gemini",
+        "heuristic",
+    }.issubset(keys)
+
+    proj_html = (
+        "<html><title>Ice Beacon by PixelCrafters - itch.io</title>"
+        '<meta name="description" content="A cozy Godot 4.3 puzzle platformer (42 MB).">'
+        '<body><a href="https://github.com/pixelcrafters/ice-beacon">Source</a></body></html>'
+    )
+    resp = gui_client.post(
+        "/api/gui/scan-project",
+        json={"raw_text": proj_html, "llm": {"provider": "heuristic"}},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["title"] == "Ice Beacon"
+    assert "Godot" in data["engine"]
+    assert data["build_size_mb"] == 42.0
+    assert data["git_url"] == "https://github.com/pixelcrafters/ice-beacon"
+    assert "Platformer" in data["genres"] or "Puzzle" in data["genres"]
+
+    # Also verify direct helper with mocked Basalt endpoint
+    async def basalt_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "title": "Basalt Game",
+                                    "engine": "Godot 4.3",
+                                    "genres": ["Horror", "Puzzle"],
+                                    "confidence_score": 0.91,
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    parsed_proj = await parse_project_page(
+        parse_html_content(proj_html, "https://pixelcrafters.itch.io/ice-beacon"),
+        LLMConfig(provider=LLMProvider.BASALT, base_url="http://127.0.0.1:8000/v1"),
+        openai_transport=httpx.MockTransport(basalt_handler),
+    )
+    assert parsed_proj.provider_used == "basalt"
+    assert parsed_proj.title == "Basalt Game"

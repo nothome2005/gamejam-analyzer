@@ -229,7 +229,7 @@ def test_sqlite_history_store_roundtrip(tmp_path: Path):
 def test_gui_serves_index_and_status(gui_client: TestClient):
     r = gui_client.get("/")
     assert r.status_code == 200
-    assert "Game Jam Studio" in r.text
+    assert "GameJam" in r.text
 
     st = gui_client.get("/api/gui/status")
     assert st.status_code == 200

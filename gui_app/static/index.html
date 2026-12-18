@@ -1,715 +1,740 @@
 <!doctype html>
-<html lang="uk" data-theme="dark">
+<html lang="uk">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Game Jam Analyzer Studio — GUI + AI Scanner</title>
+  <title>Game Jam Analyzer — Indie Jams &amp; AI Scanner</title>
+  <link rel="icon" type="image/x-icon" href="/static/app.ico" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Sidebar Navigation -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">GJ</div>
-        <div class="brand-text">
-          <strong>Game Jam Studio</strong>
-          <span>API + AI/LLM Scanner</span>
-        </div>
-      </div>
+  <!-- Signature itch.io Top Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#catalog" class="brand" id="brand-home">
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
+            <rect x="3" y="8" width="22" height="13" rx="6" fill="#FFFFFF"/>
+            <path d="M9 12.5v4M7 14.5h4" stroke="#FA5C5C" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="18.5" cy="13" r="1.4" fill="#FA5C5C"/>
+            <circle cx="21" cy="15.5" r="1.4" fill="#FA5C5C"/>
+          </svg>
+        </span>
+        <span class="brand-name">GameJam<span class="brand-dot">.io</span></span>
+      </a>
 
-      <nav aria-label="Основна навігація" class="nav-list">
-        <button type="button" class="nav-item" data-view="scanner" aria-current="page">
-          <span class="nav-icon" aria-hidden="true">✦</span>
-          <span>AI-сканер URL</span>
+      <nav class="primary-nav" aria-label="Основна навігація">
+        <button type="button" class="nav-link" data-view="catalog" aria-current="page">Browse Games</button>
+        <button type="button" class="nav-link" data-view="jams">Game Jams</button>
+        <button type="button" class="nav-link" data-view="scanner">
+          <span class="nav-spark" aria-hidden="true">✦</span> AI Scanner
         </button>
-        <button type="button" class="nav-item" data-view="catalog">
-          <span class="nav-icon" aria-hidden="true">◈</span>
-          <span>Каталог ігор</span>
-        </button>
-        <button type="button" class="nav-item" data-view="jams">
-          <span class="nav-icon" aria-hidden="true">◷</span>
-          <span>Ігрові джеми</span>
-        </button>
-        <button type="button" class="nav-item" data-view="teams">
-          <span class="nav-icon" aria-hidden="true">⛨</span>
-          <span>Команди</span>
-        </button>
-        <button type="button" class="nav-item" data-view="submit">
-          <span class="nav-icon" aria-hidden="true">⇪</span>
-          <span>Сабмішн / SHA-256</span>
-        </button>
-        <button type="button" class="nav-item" data-view="jury">
-          <span class="nav-icon" aria-hidden="true">★</span>
-          <span>Кабінет журі</span>
-        </button>
-        <button type="button" class="nav-item" data-view="leaderboard">
-          <span class="nav-icon" aria-hidden="true">▤</span>
-          <span>Лідерборд і тренди</span>
-        </button>
-        <button type="button" class="nav-item" data-view="history">
-          <span class="nav-icon" aria-hidden="true">≡</span>
-          <span>Історія та аудит</span>
-        </button>
+        <button type="button" class="nav-link" data-view="submit">Submit Game</button>
+        <button type="button" class="nav-link" data-view="teams">Teams</button>
+        <button type="button" class="nav-link" data-view="jury">Jury</button>
+        <button type="button" class="nav-link" data-view="leaderboard">Leaderboards</button>
+        <button type="button" class="nav-link" data-view="history">History</button>
       </nav>
 
-      <div class="sidebar-footer">
-        <button type="button" class="btn btn-secondary btn-full" id="btn-demo-seed">
-          + Демо-дані (Winter Jam)
-        </button>
-        <div class="sidebar-meta">
-          <span>Branch: <code>feat/gui-llm-scanner</code></span>
-          <span>OpenAPI 3.0.3 • v1.0.0</span>
+      <div class="header-right">
+        <span class="api-dot-wrap" id="api-status-pill" title="Стан підключення до REST API">
+          <span class="api-dot"></span>
+          <span id="api-status-text">API...</span>
+        </span>
+        <label class="sr-only" for="role-select">Роль користувача</label>
+        <select id="role-select" class="role-pill" title="X-User-Role для тестування RBAC">
+          <option value="Organizer">Organizer</option>
+          <option value="Judge">Judge</option>
+          <option value="Participant">Participant</option>
+          <option value="Guest">Guest</option>
+        </select>
+        <button type="button" class="hdr-btn" id="btn-open-settings" title="Налаштування API / LLM">⚙ Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- MAIN PAGE VIEWS -->
+  <div class="page-wrap">
+
+    <!-- 1. BROWSE GAMES (Classic itch.io Storefront Layout!) -->
+    <section id="view-catalog" class="view active">
+      <div class="itch-browse-layout">
+        <!-- Classic itch.io Left Filter Sidebar -->
+        <aside class="browse-sidebar" aria-label="Фільтри каталогу">
+          <div class="filter-group">
+            <h3>Game Engine</h3>
+            <div class="filter-list" id="cat-engine-list">
+              <button type="button" class="facet-btn active" data-engine="">All engines</button>
+              <button type="button" class="facet-btn" data-engine="Godot">Godot</button>
+              <button type="button" class="facet-btn" data-engine="Unity">Unity</button>
+              <button type="button" class="facet-btn" data-engine="Unreal">Unreal Engine</button>
+              <button type="button" class="facet-btn" data-engine="Custom">Custom</button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <h3>Genre <span class="facet-sub">(Addendum 02)</span></h3>
+            <div class="filter-list" id="cat-genre-chips"></div>
+          </div>
+
+          <div class="filter-group promo-box">
+            <h3>Quick Start</h3>
+            <p>Завантаж приклад джему з 4 іграми, командами та оцінками журі або скануй живий джем з itch.io.</p>
+            <button type="button" class="btn btn-coral btn-full" id="btn-demo-seed">+ Load Demo Jam</button>
+            <button type="button" class="btn btn-outline btn-full" id="btn-goto-scanner">✦ Scan Jam URL</button>
+          </div>
+        </aside>
+
+        <!-- Main Games Grid -->
+        <div class="browse-main">
+          <div class="browse-header">
+            <div>
+              <h1>Top Indie Jam Games <span class="count-muted" id="cat-count">(0 results)</span></h1>
+              <p class="subtitle">Інді-ігри з перевіреним SHA-256 хешем, метаданими рушія та жанровими тегами</p>
+            </div>
+            <div class="browse-controls">
+              <input id="cat-search" type="search" placeholder="Search games or teams..." aria-label="Пошук у каталозі" />
+              <button type="button" class="btn btn-outline" id="cat-refresh">↻ Refresh</button>
+            </div>
+          </div>
+
+          <div class="active-tags-bar" id="cat-active-tags" hidden></div>
+
+          <div id="cat-grid" class="itch-game-grid"></div>
         </div>
       </div>
-    </aside>
+    </section>
 
-    <!-- Main Workspace -->
-    <div class="main-area">
-      <!-- Top Utility Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="icon-btn mobile-only" id="btn-menu" aria-label="Меню навігації">☰</button>
-          <div>
-            <h1 id="view-title">AI-сканер ігрових джемів</h1>
-            <p id="view-subtitle" class="muted">Вставте посилання — ШІ автоматично розпарсить правила, дати, жанри та проєкти</p>
+    <!-- 2. GAME JAMS -->
+    <section id="view-jams" class="view" hidden>
+      <div class="container">
+        <div class="section-hero">
+          <div class="section-hero-copy">
+            <span class="eyebrow">HOST &amp; ANALYZE JAMS</span>
+            <h1>Game Jams &amp; Events</h1>
+            <p>Створюйте джеми вручну або автоматично імпортуйте за посиланням через AI Scanner. Керуйте фазами <strong>Created → Active → Under Review → Completed</strong>.</p>
           </div>
-        </div>
-
-        <div class="topbar-controls">
-          <div class="status-pill" id="api-status-pill" title="Стан підключення до REST API">
-            <span class="dot" id="api-status-dot"></span>
-            <span id="api-status-text">Перевірка API...</span>
-          </div>
-
-          <label class="role-select-wrap" for="role-select">
-            <span class="sr-only">Роль користувача (X-User-Role)</span>
-            <select id="role-select" title="Заголовок X-User-Role для тестування RBAC">
-              <option value="Organizer">Role: Organizer</option>
-              <option value="Judge">Role: Judge</option>
-              <option value="Participant">Role: Participant</option>
-              <option value="Guest">Role: Guest</option>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-coral btn-lg" id="btn-new-jam">+ Host a Jam</button>
+            <button type="button" class="btn btn-outline btn-lg" id="btn-jams-to-scan">✦ Import via AI URL</button>
+            <select id="jams-status-filter" class="inline-select" aria-label="Фільтр за статусом">
+              <option value="">All statuses</option>
+              <option value="Created">Created</option>
+              <option value="Active">Active</option>
+              <option value="Under Review">Under Review</option>
+              <option value="Completed">Completed</option>
             </select>
-          </label>
-
-          <button type="button" class="icon-btn" id="btn-theme" title="Змінити тему" aria-label="Перемкнути тему">◐</button>
-          <button type="button" class="btn btn-outline" id="btn-open-settings">⚙ Налаштування</button>
+          </div>
         </div>
-      </header>
 
-      <!-- Live Toast / Alert Area -->
-      <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+        <div id="jams-list" class="jam-cards-grid"></div>
+      </div>
+    </section>
 
-      <!-- VIEWS -->
-      <main class="content">
-        <!-- 1. AI SCANNER -->
-        <section id="view-scanner" class="view active">
-          <div class="grid-scanner">
-            <div class="card card-accent">
-              <div class="card-head">
-                <h2>Сканувати джем за посиланням або текстом</h2>
-                <span class="badge badge-info" id="scanner-provider-badge">Provider: Auto</span>
-              </div>
-
-              <div class="mode-switch" role="group" aria-label="Режим сканування">
-                <button type="button" class="chip active" data-scan-mode="url">Одна URL-адреса</button>
-                <button type="button" class="chip" data-scan-mode="batch">Пакетний (до 10 URL)</button>
-                <button type="button" class="chip" data-scan-mode="raw">Сирий текст / HTML</button>
-              </div>
-
-              <form id="scan-form" class="form-stack" novalidate>
-                <div id="scan-mode-url" class="field">
-                  <label for="scan-url-input">URL сторінки ігрового джему</label>
-                  <span id="scan-url-hint" class="hint">Наприклад: https://itch.io/jam/gmtk-2025, https://ldjam.com або будь-яка сторінка з описом джему</span>
-                  <input
-                    id="scan-url-input"
-                    type="url"
-                    placeholder="https://itch.io/jam/..."
-                    aria-describedby="scan-url-hint"
-                    data-error="scan-url-error"
-                  />
-                  <div id="scan-url-error" class="error-msg">Введіть коректне посилання, що починається з https:// або http://</div>
-                </div>
-
-                <div id="scan-mode-batch" class="field" hidden>
-                  <label for="scan-batch-input">Список URL (по одному на рядок)</label>
-                  <textarea id="scan-batch-input" rows="5" placeholder="https://itch.io/jam/...&#10;https://globalgamejam.org/..."></textarea>
-                </div>
-
-                <div id="scan-mode-raw" class="field" hidden>
-                  <label for="scan-raw-input">Вставте текст або HTML сторінки джему</label>
-                  <span class="hint">Зручно, якщо сайт блокує автоматичне завантаження або потрібен миттєвий тест</span>
-                  <textarea id="scan-raw-input" rows="6" placeholder="Winter Pixel Jam 2026&#10;Theme: Frozen Echoes&#10;Start: 2026-12-20 10:00Z&#10;Deadline: 2026-12-23 20:00Z&#10;Engines: Godot 4.3, Unity&#10;Genres: Platformer, Puzzle, Horror"></textarea>
-                </div>
-
-                <div class="row-actions">
-                  <button type="submit" class="btn btn-primary" id="btn-run-scan">✦ Просканувати через ШІ</button>
-                  <button type="button" class="btn btn-ghost" id="btn-fill-sample-scan">Заповнити тестовий приклад</button>
-                </div>
-              </form>
-
-              <div class="divider"></div>
-              <div class="quick-tips">
-                <strong>Що витягує AI-парсер:</strong>
-                <ul>
-                  <li>Назву, тему, опис, ключові правила та призовий фонд</li>
-                  <li>Хронологію UTC (<code>start &lt; submission &lt; review</code>) та штраф за запізнення</li>
-                  <li>Ігрові рушії й до 3 жанрів із нормативної таксономії (10 жанрів)</li>
-                  <li>Кандидатів на імпорт сабмішнів із посилань Itch.io / GameJolt / GitHub</li>
-                </ul>
-              </div>
-            </div>
-
-            <!-- AI Parsed Result Preview -->
-            <div class="card" id="scan-result-card">
-              <div class="card-head">
-                <h2>Результат парсингу та імпорт у API</h2>
-                <span class="badge" id="confidence-badge">Очікування скану</span>
-              </div>
-
-              <div id="scan-empty" class="empty-state">
-                <div class="empty-icon" aria-hidden="true">◎</div>
-                <p><strong>Ще немає результату сканування</strong></p>
-                <p class="muted">Вставте посилання на джем або натисніть «Заповнити тестовий приклад», щоб перевірити роботу парсера.</p>
-              </div>
-
-              <form id="import-form" class="form-stack" hidden>
-                <div id="scan-warnings" class="alert alert-warn" hidden></div>
-
-                <div class="meta-strip">
-                  <span>Джерело: <code id="res-source">—</code></span>
-                  <span>Рушій парсингу: <strong id="res-provider">—</strong></span>
-                  <span>Знайдено посилань: <strong id="res-links">0</strong></span>
-                </div>
-
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="imp-title">Назва джему *</label>
-                    <input id="imp-title" type="text" required minlength="3" maxlength="100" />
-                  </div>
-                  <div class="field">
-                    <label for="imp-penalty">Штраф Soft Deadline (%/год)</label>
-                    <input id="imp-penalty" type="number" step="0.5" min="0" max="100" value="5" />
-                  </div>
-                </div>
-
-                <div class="field">
-                  <label for="imp-theme">Тема джему *</label>
-                  <input id="imp-theme" type="text" required maxlength="200" />
-                </div>
-
-                <div class="grid-3">
-                  <div class="field">
-                    <label for="imp-start">start_time (UTC)</label>
-                    <input id="imp-start" class="iso-input" type="text" required />
-                  </div>
-                  <div class="field">
-                    <label for="imp-sub-dl">submission_deadline</label>
-                    <input id="imp-sub-dl" class="iso-input" type="text" required />
-                  </div>
-                  <div class="field">
-                    <label for="imp-rev-dl">review_deadline</label>
-                    <input id="imp-rev-dl" class="iso-input" type="text" required />
-                  </div>
-                </div>
-
-                <div class="grid-2">
-                  <div>
-                    <span class="label-small">Виявлені жанри (до 3)</span>
-                    <div id="res-genres" class="chip-row"></div>
-                  </div>
-                  <div>
-                    <span class="label-small">Згадані рушії</span>
-                    <div id="res-engines" class="chip-row"></div>
-                  </div>
-                </div>
-
-                <div id="res-summary-box" class="summary-box" hidden></div>
-
-                <div id="res-projects-wrap" hidden>
-                  <div class="card-head compact">
-                    <span class="label-small">Знайдені проєкти / репозиторії</span>
-                    <label class="inline-check">
-                      <input type="checkbox" id="imp-with-projects" checked />
-                      <span>Імпортувати обрані разом із джемом</span>
-                    </label>
-                  </div>
-                  <div id="res-projects-list" class="projects-preview"></div>
-                </div>
-
-                <div class="row-actions">
-                  <label class="inline-check">
-                    <input type="checkbox" id="imp-activate" checked />
-                    <span>Одразу перевести у статус Active</span>
-                  </label>
-                  <button type="submit" class="btn btn-primary" id="btn-import-jam">⇪ Імпортувати джем у API</button>
-                </div>
-              </form>
-
-              <div id="batch-results-wrap" hidden></div>
-            </div>
+    <!-- 3. AI / LLM URL SCANNER (itch.io Creator-Page Aesthetic!) -->
+    <section id="view-scanner" class="view" hidden>
+      <div class="scanner-hero">
+        <div class="container scanner-hero-inner">
+          <div>
+            <span class="eyebrow eyebrow-light">AI-POWERED IMPORTER</span>
+            <h1>Scan any Game Jam by Link</h1>
+            <p>Вставте посилання на <strong>itch.io</strong>, <strong>ldjam.com</strong>, <strong>globalgamejam.org</strong> або сирий HTML — парсер сам витягне назву, тему, дати UTC, правила, рушії, жанри та знайдені проєкти.</p>
           </div>
-        </section>
+          <span class="provider-chip" id="scanner-provider-badge">Provider: Auto</span>
+        </div>
+      </div>
 
-        <!-- 2. CATALOG -->
-        <section id="view-catalog" class="view" hidden>
-          <div class="card">
-            <div class="card-head wrap">
-              <div class="filter-bar">
-                <input id="cat-search" type="search" placeholder="Пошук за назвою або командою..." aria-label="Пошук у каталозі" />
-                <select id="cat-engine" aria-label="Фільтр за рушієм">
-                  <option value="">Усі рушії</option>
-                  <option value="Godot">Godot</option>
-                  <option value="Unity">Unity</option>
-                  <option value="Unreal">Unreal</option>
-                  <option value="Custom">Custom</option>
-                </select>
-                <button type="button" class="btn btn-outline" id="cat-refresh">↻ Оновити</button>
+      <div class="container scanner-body">
+        <div class="paper-card">
+          <div class="tab-strip" role="group" aria-label="Режим сканування">
+            <button type="button" class="tab-btn active" data-scan-mode="url">Single URL</button>
+            <button type="button" class="tab-btn" data-scan-mode="batch">Batch URLs (up to 10)</button>
+            <button type="button" class="tab-btn" data-scan-mode="raw">Paste HTML / Text</button>
+          </div>
+
+          <form id="scan-form" class="form-stack" novalidate>
+            <div id="scan-mode-url" class="field">
+              <label for="scan-url-input">Game Jam URL</label>
+              <span id="scan-url-hint" class="hint">Наприклад: https://itch.io/jam/gmtk-2025 або будь-яка публічна сторінка джему</span>
+              <div class="scan-url-row">
+                <input
+                  id="scan-url-input"
+                  type="url"
+                  placeholder="https://itch.io/jam/..."
+                  aria-describedby="scan-url-hint"
+                  data-error="scan-url-error"
+                />
+                <button type="submit" class="btn btn-coral btn-lg" id="btn-run-scan">✦ Scan Jam</button>
               </div>
-              <span class="muted" id="cat-count">0 проєктів</span>
+              <div id="scan-url-error" class="error-msg">Введіть коректне посилання, що починається з https:// або http://</div>
             </div>
 
-            <div class="chip-row" id="cat-genre-chips" aria-label="Фільтр за жанрами"></div>
-            <div id="cat-grid" class="cards-grid"></div>
-          </div>
-        </section>
-
-        <!-- 3. JAMS -->
-        <section id="view-jams" class="view" hidden>
-          <div class="card">
-            <div class="card-head">
-              <h2>Управління ігровими джемами</h2>
+            <div id="scan-mode-batch" class="field" hidden>
+              <label for="scan-batch-input">List of URLs (one per line)</label>
+              <textarea id="scan-batch-input" rows="5" placeholder="https://itch.io/jam/...&#10;https://globalgamejam.org/..."></textarea>
               <div class="row-actions">
-                <select id="jams-status-filter" aria-label="Фільтр за статусом">
-                  <option value="">Усі статуси</option>
-                  <option value="Created">Created</option>
-                  <option value="Active">Active</option>
-                  <option value="Under Review">Under Review</option>
-                  <option value="Completed">Completed</option>
-                </select>
-                <button type="button" class="btn btn-primary" id="btn-new-jam">+ Створити джем</button>
+                <button type="submit" class="btn btn-coral" id="btn-run-batch">✦ Scan All URLs</button>
               </div>
             </div>
-            <div id="jams-list" class="cards-grid two-col"></div>
+
+            <div id="scan-mode-raw" class="field" hidden>
+              <label for="scan-raw-input">Paste webpage text or HTML</label>
+              <span class="hint">Якщо сайт блокує скрейпер або потрібен миттєвий тест без інтернету</span>
+              <textarea id="scan-raw-input" rows="6" placeholder="Winter Pixel Jam 2027&#10;Theme: Frozen Echoes&#10;Start: 2027-01-15T10:00:00Z&#10;Deadline: 2027-01-17T10:00:00Z"></textarea>
+              <div class="row-actions">
+                <button type="submit" class="btn btn-coral" id="btn-run-raw">✦ Parse Text / HTML</button>
+              </div>
+            </div>
+
+            <div class="helper-row">
+              <button type="button" class="link-btn" id="btn-fill-sample-scan">Try sample jam HTML (Arctic Code Jam 2027)</button>
+              <span class="muted">Engines: Gemini 4 Hydrogen • Ollama/OpenAI • Zero-key Heuristic</span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Parsed Preview (itch.io Jam Page Mock!) -->
+        <div class="paper-card" id="scan-result-card">
+          <div class="paper-head">
+            <h2>Parsed Jam Preview &amp; API Import</h2>
+            <span class="tag-pill" id="confidence-badge">Waiting for scan</span>
           </div>
-        </section>
 
-        <!-- 4. TEAMS -->
-        <section id="view-teams" class="view" hidden>
-          <div class="grid-2-uneven">
-            <div class="card">
-              <div class="card-head">
-                <h2>Команди джему</h2>
-                <select id="teams-jam-select" aria-label="Оберіть джем"></select>
-              </div>
-              <div id="teams-list" class="stack-gap"></div>
+          <div id="scan-empty" class="empty-box">
+            <div class="empty-emoji" aria-hidden="true">🎮</div>
+            <strong>No scan result yet</strong>
+            <p>Вставте URL джему вище або натисніть <em>Try sample jam HTML</em>, щоб побачити витягнуті дані та імпортувати їх у базу одним кліком.</p>
+          </div>
+
+          <form id="import-form" class="form-stack" hidden>
+            <div id="scan-warnings" class="notice notice-warn" hidden></div>
+
+            <div class="meta-bar">
+              <span>Source: <code id="res-source">—</code></span>
+              <span>Parser: <strong id="res-provider">—</strong></span>
+              <span>Links found: <strong id="res-links">0</strong></span>
             </div>
 
-            <div class="form-stack">
-              <div class="card">
-                <h2>Реєстрація команди</h2>
-                <form id="create-team-form" class="form-stack">
+            <div class="grid-2">
+              <div class="field">
+                <label for="imp-title">Jam Title *</label>
+                <input id="imp-title" type="text" required minlength="3" maxlength="100" />
+              </div>
+              <div class="field">
+                <label for="imp-penalty">Soft Deadline Penalty (% / hour)</label>
+                <input id="imp-penalty" type="number" step="0.5" min="0" max="100" value="5" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="imp-theme">Jam Theme *</label>
+              <input id="imp-theme" type="text" required maxlength="200" />
+            </div>
+
+            <div class="grid-dates">
+              <div class="field">
+                <label for="imp-start">start_time (UTC)</label>
+                <input id="imp-start" class="mono-input" type="text" required />
+              </div>
+              <div class="field">
+                <label for="imp-sub-dl">submission_deadline (UTC)</label>
+                <input id="imp-sub-dl" class="mono-input" type="text" required />
+              </div>
+              <div class="field">
+                <label for="imp-rev-dl">review_deadline (UTC)</label>
+                <input id="imp-rev-dl" class="mono-input" type="text" required />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <span class="field-label">Detected Genres (up to 3)</span>
+                <div id="res-genres" class="tag-row"></div>
+              </div>
+              <div>
+                <span class="field-label">Engines Mentioned</span>
+                <div id="res-engines" class="tag-row"></div>
+              </div>
+            </div>
+
+            <div id="res-summary-box" class="callout-box" hidden></div>
+
+            <div id="res-projects-wrap" hidden>
+              <div class="paper-head compact">
+                <span class="field-label">Discovered Game Submissions / Repos</span>
+                <label class="check-label">
+                  <input type="checkbox" id="imp-with-projects" checked />
+                  <span>Import selected projects too</span>
+                </label>
+              </div>
+              <div id="res-projects-list" class="list-stack"></div>
+            </div>
+
+            <div class="import-bar">
+              <label class="check-label">
+                <input type="checkbox" id="imp-activate" checked />
+                <span>Set status to <strong>Active</strong> immediately</span>
+              </label>
+              <button type="submit" class="btn btn-coral btn-lg" id="btn-import-jam">⇪ Import Jam to API</button>
+            </div>
+          </form>
+
+          <div id="batch-results-wrap" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SUBMIT GAME (Classic itch.io Upload Form) -->
+    <section id="view-submit" class="view" hidden>
+      <div class="container">
+        <div class="section-title-row">
+          <div>
+            <h1>Submit a Game Project</h1>
+            <p class="subtitle">Автозбереження чернетки • локальний генератор SHA-256 • ліміт білду 500 МБ • Soft Deadline</p>
+          </div>
+          <span class="tag-pill tag-green" id="draft-status">Draft saved</span>
+        </div>
+
+        <div class="two-col-asymmetric">
+          <div class="paper-card">
+            <form id="submit-project-form" class="form-stack" novalidate>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="sub-jam-select">Game Jam *</label>
+                  <select id="sub-jam-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="sub-team-id">Team ID *</label>
+                  <input id="sub-team-id" type="text" required placeholder="team-..." />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="sub-title">Project Title *</label>
+                  <input id="sub-title" type="text" required placeholder="Frostbite Odyssey" />
+                </div>
+                <div class="field">
+                  <label for="sub-engine">Engine / Framework *</label>
+                  <input id="sub-engine" type="text" required placeholder="Godot 4.3" />
+                </div>
+              </div>
+
+              <div class="field">
+                <span class="field-label">Genres (select 1–3 from normative taxonomy)</span>
+                <div id="sub-genre-chips" class="tag-row"></div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="sub-git-url">Git Repository URL *</label>
+                  <input id="sub-git-url" type="url" required placeholder="https://github.com/team/game.git" />
+                </div>
+                <div class="field">
+                  <label for="sub-commit">Release Commit Hash *</label>
+                  <input id="sub-commit" class="mono-input" type="text" required value="e4d909c290d0fb1ca068ffaddf22cbd0a6042db5" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="sub-sha">SHA-256 Checksum (64 hex chars) *</label>
+                <span id="sub-sha-hint" class="hint">Згенеруйте праворуч із файлу/тексту або вставте вручну</span>
+                <input
+                  id="sub-sha"
+                  class="mono-input"
+                  type="text"
+                  required
+                  pattern="[a-fA-F0-9]{64}"
+                  aria-describedby="sub-sha-hint"
+                  data-error="sub-sha-error"
+                  placeholder="64 hex characters..."
+                />
+                <div id="sub-sha-error" class="error-msg">Контрольна сума повинна містити рівно 64 шістнадцяткові символи (0–9, a–f).</div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="sub-build-url">External Build URL (itch.io / GameJolt)</label>
+                  <input id="sub-build-url" type="url" placeholder="https://team.itch.io/game" />
+                </div>
+                <div class="field">
+                  <label for="sub-size">Build Size (MB, max 500) *</label>
+                  <input id="sub-size" type="number" step="0.1" min="0.1" max="500" value="120" required />
+                  <div class="meter"><span id="size-meter-fill" style="width:24%"></span></div>
+                </div>
+              </div>
+
+              <div class="row-actions">
+                <button type="submit" class="btn btn-coral btn-lg">⇪ Save &amp; Submit Game</button>
+                <button type="button" class="btn btn-outline" id="btn-clear-draft">Clear Draft</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="stack-lg">
+            <div class="paper-card">
+              <h2>SHA-256 Checksum Tool</h2>
+              <p class="hint">Обчислюється локально в браузері (Web Crypto API) без завантаження білду на сервер.</p>
+              <div class="form-stack">
+                <div class="field">
+                  <label for="hash-file-input">Pick build archive / file</label>
+                  <input id="hash-file-input" type="file" />
+                </div>
+                <div class="field">
+                  <label for="hash-text-input">Or hash text / release tag</label>
+                  <input id="hash-text-input" type="text" placeholder="my-game-v1.0.0" />
+                </div>
+                <button type="button" class="btn btn-dark" id="btn-gen-sha">Compute SHA-256</button>
+                <code id="hash-output" class="mono-box">Not computed yet</code>
+              </div>
+            </div>
+
+            <div class="paper-card">
+              <h2>Verify Submission Integrity</h2>
+              <form id="verify-hash-form" class="form-stack">
+                <div class="field">
+                  <label for="ver-sub-id">Submission ID</label>
+                  <input id="ver-sub-id" type="text" required placeholder="sub-..." />
+                </div>
+                <div class="field">
+                  <label for="ver-sha">Provided SHA-256</label>
+                  <input id="ver-sha" class="mono-input" type="text" required pattern="[a-fA-F0-9]{64}" placeholder="64 hex chars..." />
+                </div>
+                <button type="submit" class="btn btn-outline">Verify Hash</button>
+              </form>
+              <div id="verify-result" class="notice" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. TEAMS -->
+    <section id="view-teams" class="view" hidden>
+      <div class="container">
+        <div class="section-title-row">
+          <div>
+            <h1>Teams &amp; Collaborators</h1>
+            <p class="subtitle">1 учасник може належати щонайбільше до 1 команди в межах джему (AC-F-002 • HTTP 409 Conflict)</p>
+          </div>
+          <select id="teams-jam-select" class="inline-select" aria-label="Оберіть джем"></select>
+        </div>
+
+        <div class="two-col-asymmetric">
+          <div class="paper-card">
+            <h2>Registered Teams</h2>
+            <div id="teams-list" class="list-stack"></div>
+          </div>
+
+          <div class="stack-lg">
+            <div class="paper-card">
+              <h2>Create a Team</h2>
+              <form id="create-team-form" class="form-stack">
+                <div class="field">
+                  <label for="team-name">Team Name *</label>
+                  <input id="team-name" type="text" required minlength="2" maxlength="50" placeholder="PixelCrafters" />
+                </div>
+                <div class="grid-2">
                   <div class="field">
-                    <label for="team-name">Назва команди *</label>
-                    <input id="team-name" type="text" required minlength="2" maxlength="50" placeholder="PixelCrafters" />
-                  </div>
-                  <div class="grid-2">
-                    <div class="field">
-                      <label for="cap-id">captain user_id *</label>
-                      <input id="cap-id" type="text" required placeholder="usr-01" />
-                    </div>
-                    <div class="field">
-                      <label for="cap-name">Ім'я капітана</label>
-                      <input id="cap-name" type="text" placeholder="Andriy" />
-                    </div>
+                    <label for="cap-id">Captain User ID *</label>
+                    <input id="cap-id" type="text" required placeholder="usr-01" />
                   </div>
                   <div class="field">
-                    <label for="cap-spec">Спеціалізація *</label>
-                    <select id="cap-spec">
-                      <option>Gameplay Programmer</option>
+                    <label for="cap-name">Display Name</label>
+                    <input id="cap-name" type="text" placeholder="Andriy" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="cap-spec">Specialization</label>
+                  <select id="cap-spec">
+                    <option>Gameplay Programmer</option>
+                    <option>2D / UI Artist</option>
+                    <option>3D Artist</option>
+                    <option>Sound Designer</option>
+                    <option>Game Designer</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-coral">Create Team</button>
+              </form>
+            </div>
+
+            <div class="paper-card">
+              <h2>Add Team Member</h2>
+              <form id="add-member-form" class="form-stack">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="mem-team-id">Team ID *</label>
+                    <input id="mem-team-id" type="text" required placeholder="team-..." />
+                  </div>
+                  <div class="field">
+                    <label for="mem-invite">Invite Code</label>
+                    <input id="mem-invite" type="text" placeholder="INV-..." />
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="mem-user-id">Member User ID *</label>
+                    <input id="mem-user-id" type="text" required placeholder="usr-02" />
+                  </div>
+                  <div class="field">
+                    <label for="mem-spec">Specialization</label>
+                    <select id="mem-spec">
                       <option>2D / UI Artist</option>
-                      <option>3D Artist</option>
+                      <option>Gameplay Programmer</option>
                       <option>Sound Designer</option>
-                      <option>Game Designer</option>
+                      <option>QA / Tester</option>
                     </select>
                   </div>
-                  <button type="submit" class="btn btn-primary">Створити команду</button>
-                </form>
-              </div>
-
-              <div class="card">
-                <h2>Додати учасника</h2>
-                <form id="add-member-form" class="form-stack">
-                  <div class="grid-2">
-                    <div class="field">
-                      <label for="mem-team-id">team_id *</label>
-                      <input id="mem-team-id" type="text" required placeholder="team-..." />
-                    </div>
-                    <div class="field">
-                      <label for="mem-invite">invite_code</label>
-                      <input id="mem-invite" type="text" placeholder="INV-..." />
-                    </div>
-                  </div>
-                  <div class="grid-2">
-                    <div class="field">
-                      <label for="mem-user-id">member user_id *</label>
-                      <input id="mem-user-id" type="text" required placeholder="usr-02" />
-                    </div>
-                    <div class="field">
-                      <label for="mem-spec">Спеціалізація</label>
-                      <select id="mem-spec">
-                        <option>2D / UI Artist</option>
-                        <option>Gameplay Programmer</option>
-                        <option>Sound Designer</option>
-                        <option>QA / Tester</option>
-                      </select>
-                    </div>
-                  </div>
-                  <button type="submit" class="btn btn-secondary">Приєднати учасника</button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. SUBMIT & SHA-256 -->
-        <section id="view-submit" class="view" hidden>
-          <div class="grid-2-uneven">
-            <div class="card">
-              <div class="card-head">
-                <h2>Подання проєкту (Draft auto-save)</h2>
-                <span class="badge badge-ok" id="draft-status">Чернетка активна</span>
-              </div>
-
-              <form id="submit-project-form" class="form-stack" novalidate>
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="sub-jam-select">Джем *</label>
-                    <select id="sub-jam-select" required></select>
-                  </div>
-                  <div class="field">
-                    <label for="sub-team-id">team_id *</label>
-                    <input id="sub-team-id" type="text" required placeholder="team-..." />
-                  </div>
                 </div>
-
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="sub-title">Назва гри *</label>
-                    <input id="sub-title" type="text" required placeholder="Frostbite Odyssey" />
-                  </div>
-                  <div class="field">
-                    <label for="sub-engine">Рушій *</label>
-                    <input id="sub-engine" type="text" required placeholder="Godot 4.3" />
-                  </div>
-                </div>
-
-                <div class="field">
-                  <span class="label-small">Жанри (1–3 із 10 нормативних)</span>
-                  <div id="sub-genre-chips" class="chip-row"></div>
-                </div>
-
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="sub-git-url">Git Repository URL *</label>
-                    <input id="sub-git-url" type="url" required placeholder="https://github.com/team/game.git" />
-                  </div>
-                  <div class="field">
-                    <label for="sub-commit">Commit Hash *</label>
-                    <input id="sub-commit" type="text" required value="e4d909c290d0fb1ca068ffaddf22cbd0a6042db5" />
-                  </div>
-                </div>
-
-                <div class="field">
-                  <label for="sub-sha">SHA-256 контрольна сума (рівно 64 hex символи) *</label>
-                  <span id="sub-sha-hint" class="hint">Згенеруйте нижче з файлу/тексту або вставте вручну</span>
-                  <input
-                    id="sub-sha"
-                    type="text"
-                    required
-                    pattern="[a-fA-F0-9]{64}"
-                    aria-describedby="sub-sha-hint"
-                    data-error="sub-sha-error"
-                    placeholder="64 hex chars..."
-                  />
-                  <div id="sub-sha-error" class="error-msg">Контрольна сума повинна містити рівно 64 шістнадцяткові символи (0–9, a–f).</div>
-                </div>
-
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="sub-build-url">Build URL (Itch.io / GameJolt)</label>
-                    <input id="sub-build-url" type="url" placeholder="https://team.itch.io/game" />
-                  </div>
-                  <div class="field">
-                    <label for="sub-size">Розмір білду (МБ, ≤ 500) *</label>
-                    <input id="sub-size" type="number" step="0.1" min="0.1" max="500" value="120" required />
-                    <div class="meter"><span id="size-meter-fill" style="width:24%"></span></div>
-                  </div>
-                </div>
-
-                <div class="row-actions">
-                  <button type="submit" class="btn btn-primary">↑ Подати проєкт</button>
-                  <button type="button" class="btn btn-ghost" id="btn-clear-draft">Очистити чернетку</button>
-                </div>
+                <button type="submit" class="btn btn-dark">Add Member</button>
               </form>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-            <div class="form-stack">
-              <div class="card">
-                <h2>Генератор SHA-256 (Web Crypto)</h2>
-                <p class="muted">Обчислюється локально в браузері без відправки файлу на сервер.</p>
-                <div class="form-stack">
-                  <div class="field">
-                    <label for="hash-file-input">Виберіть архів / файл білду</label>
-                    <input id="hash-file-input" type="file" />
-                  </div>
-                  <div class="field">
-                    <label for="hash-text-input">Або введіть текст / версію релізу</label>
-                    <input id="hash-text-input" type="text" placeholder="my-game-v1.0.0" />
-                  </div>
-                  <button type="button" class="btn btn-secondary" id="btn-gen-sha">Обчислити SHA-256 і підставити</button>
-                  <code id="hash-output" class="mono-box">Ще не обчислено</code>
+    <!-- 6. JURY (Classic itch.io Star Rating Experience!) -->
+    <section id="view-jury" class="view" hidden>
+      <div class="container">
+        <div class="section-title-row">
+          <div>
+            <h1>Jury Rating Panel</h1>
+            <p class="subtitle">Закрите суддівство <strong>Under Review</strong>: для Guest/Participant повертається <strong>HTTP 403 Forbidden</strong></p>
+          </div>
+          <div class="row-actions">
+            <select id="jury-jam-select" class="inline-select" aria-label="Оберіть джем"></select>
+            <button type="button" class="btn btn-outline" id="jury-refresh">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div id="jury-rbac-alert" class="notice notice-danger" hidden></div>
+
+        <div class="two-col-asymmetric">
+          <div id="jury-subs-list" class="list-stack"></div>
+
+          <div class="paper-card">
+            <h2>Rate Submission (1–5 Stars)</h2>
+            <form id="eval-form" class="form-stack">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="eval-sub-id">Submission ID *</label>
+                  <input id="eval-sub-id" type="text" required readonly placeholder="Select a game on the left" />
+                </div>
+                <div class="field">
+                  <label for="eval-judge-id">Judge ID *</label>
+                  <input id="eval-judge-id" type="text" required value="judge-07" />
                 </div>
               </div>
-
-              <div class="card">
-                <h2>Верифікація хешу сабмішну</h2>
-                <form id="verify-hash-form" class="form-stack">
-                  <div class="field">
-                    <label for="ver-sub-id">submission_id</label>
-                    <input id="ver-sub-id" type="text" required placeholder="sub-..." />
-                  </div>
-                  <div class="field">
-                    <label for="ver-sha">provided_sha256</label>
-                    <input id="ver-sha" type="text" required pattern="[a-fA-F0-9]{64}" placeholder="64 hex chars..." />
-                  </div>
-                  <button type="submit" class="btn btn-outline">Перевірити цілісність</button>
-                </form>
-                <div id="verify-result" class="alert" hidden></div>
+              <div id="criteria-controls" class="criteria-list"></div>
+              <div class="field">
+                <label for="eval-comment">Feedback Comment</label>
+                <textarea id="eval-comment" rows="3" placeholder="Share constructive feedback on gameplay, polish, and code..."></textarea>
               </div>
-            </div>
+              <div class="import-bar">
+                <span>Average rating: <strong id="eval-avg-preview" class="avg-score">4.00 ★</strong></span>
+                <button type="submit" class="btn btn-coral">Submit Rating</button>
+              </div>
+            </form>
+            <div id="eval-existing-list" class="list-stack" style="margin-top:14px;"></div>
           </div>
-        </section>
+        </div>
+      </div>
+    </section>
 
-        <!-- 6. JURY -->
-        <section id="view-jury" class="view" hidden>
-          <div class="card">
-            <div class="card-head">
-              <h2>Закрите суддівство та RBAC-ізоляція (Under Review)</h2>
-              <div class="row-actions">
-                <select id="jury-jam-select" aria-label="Оберіть джем"></select>
-                <button type="button" class="btn btn-outline" id="jury-refresh">↻ Оновити роботи</button>
-              </div>
-            </div>
-
-            <div id="jury-rbac-alert" class="alert alert-danger" hidden></div>
-
-            <div class="grid-2-uneven" id="jury-workspace">
-              <div id="jury-subs-list" class="stack-gap"></div>
-
-              <div class="card inner-card">
-                <h3>Форма оцінювання (1–5 балів)</h3>
-                <form id="eval-form" class="form-stack">
-                  <div class="grid-2">
-                    <div class="field">
-                      <label for="eval-sub-id">submission_id *</label>
-                      <input id="eval-sub-id" type="text" required readonly placeholder="Оберіть роботу ліворуч" />
-                    </div>
-                    <div class="field">
-                      <label for="eval-judge-id">judge_id *</label>
-                      <input id="eval-judge-id" type="text" required value="judge-07" />
-                    </div>
-                  </div>
-                  <div id="criteria-controls" class="criteria-list"></div>
-                  <div class="field">
-                    <label for="eval-comment">Коментар рецензії</label>
-                    <textarea id="eval-comment" rows="3" placeholder="Сильні сторони геймплею, коду, аудіо..."></textarea>
-                  </div>
-                  <div class="row-actions between">
-                    <span>Середній бал: <strong id="eval-avg-preview">4.00 / 5.00</strong></span>
-                    <button type="submit" class="btn btn-primary">Зберегти оцінку</button>
-                  </div>
-                </form>
-                <div id="eval-existing-list" class="stack-gap" style="margin-top:12px;"></div>
-              </div>
-            </div>
+    <!-- 7. LEADERBOARDS & TRENDS -->
+    <section id="view-leaderboard" class="view" hidden>
+      <div class="container">
+        <div class="section-title-row">
+          <div>
+            <h1>Leaderboards &amp; Trends</h1>
+            <p class="subtitle">Детермінований рейтинг із урахуванням штрафів Soft Deadline (tie-breaking: final → gameplay → theme)</p>
           </div>
-        </section>
+          <div class="row-actions">
+            <select id="lb-jam-select" class="inline-select" aria-label="Оберіть джем"></select>
+            <button type="button" class="btn btn-outline" id="lb-refresh">↻ Refresh</button>
+            <button type="button" class="btn btn-coral" id="lb-export-csv">↓ Export CSV</button>
+          </div>
+        </div>
 
-        <!-- 7. LEADERBOARD & ANALYTICS -->
-        <section id="view-leaderboard" class="view" hidden>
-          <div class="card">
-            <div class="card-head wrap">
-              <h2>Лідерборд та аналітика рушіїв / жанрів</h2>
-              <div class="row-actions">
-                <select id="lb-jam-select" aria-label="Оберіть джем"></select>
-                <button type="button" class="btn btn-outline" id="lb-refresh">↻ Оновити</button>
-                <button type="button" class="btn btn-secondary" id="lb-export-csv">↓ Експорт CSV</button>
-              </div>
+        <div class="kpi-grid" id="lb-kpis"></div>
+
+        <div class="paper-card" style="padding:0;overflow:hidden;">
+          <div tabindex="0" role="region" aria-labelledby="lb-table-caption" class="table-wrapper">
+            <table id="lb-table" class="itch-table">
+              <caption id="lb-table-caption" class="sr-only">Рейтинг проєктів обраного джему</caption>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Game</th>
+                  <th>Team</th>
+                  <th>Gameplay</th>
+                  <th>Theme</th>
+                  <th>Raw Avg</th>
+                  <th>Penalty</th>
+                  <th>Final Score</th>
+                </tr>
+              </thead>
+              <tbody id="lb-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:20px;">
+          <div class="paper-card">
+            <h2>Engine Breakdown <span class="facet-sub">(REQ-F-009)</span></h2>
+            <div id="chart-engines" class="svg-chart-wrap"></div>
+          </div>
+          <div class="paper-card">
+            <h2>Popular Genres <span class="facet-sub">(REQ-F-011)</span></h2>
+            <div id="chart-genres" class="svg-chart-wrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. HISTORY & API LOG -->
+    <section id="view-history" class="view" hidden>
+      <div class="container">
+        <div class="section-title-row">
+          <div>
+            <h1>Scan History &amp; API Log</h1>
+            <p class="subtitle">Локальна база SQLite (AI-скани) + журнал усіх HTTP-запитів до REST API</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-outline" id="act-refresh">↻ Refresh Log</button>
+            <button type="button" class="btn btn-coral" id="hist-export-csv">↓ Export History CSV</button>
+          </div>
+        </div>
+
+        <div class="two-col-asymmetric">
+          <div class="paper-card" style="padding:0;overflow:hidden;">
+            <div style="padding:14px 18px;border-bottom:1px solid var(--border);">
+              <h2 style="margin:0;">AI Scan History (SQLite)</h2>
             </div>
-
-            <div class="kpi-row" id="lb-kpis"></div>
-
-            <div tabindex="0" role="region" aria-labelledby="lb-table-caption" class="table-wrapper">
-              <table id="lb-table" class="data-table">
-                <caption id="lb-table-caption" class="sr-only">Таблиця рейтингу команд джему</caption>
+            <div tabindex="0" role="region" aria-labelledby="hist-caption" class="table-wrapper">
+              <table class="itch-table">
+                <caption id="hist-caption" class="sr-only">Історія сканувань джемів</caption>
                 <thead>
                   <tr>
-                    <th>#</th>
-                    <th>Проєкт</th>
-                    <th>Команда</th>
-                    <th>Gameplay</th>
-                    <th>Theme</th>
-                    <th>Raw Avg</th>
-                    <th>Penalty</th>
-                    <th>Final Score</th>
+                    <th>Jam</th>
+                    <th>Provider</th>
+                    <th>Conf.</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
-                <tbody id="lb-tbody"></tbody>
+                <tbody id="history-tbody"></tbody>
               </table>
             </div>
           </div>
 
-          <div class="grid-2" style="margin-top:16px;">
-            <div class="card">
-              <h2>Розподіл ігрових рушіїв (REQ-F-009)</h2>
-              <div id="chart-engines" class="svg-chart-wrap"></div>
-            </div>
-            <div class="card">
-              <h2>Популярність жанрів (REQ-F-011)</h2>
-              <div id="chart-genres" class="svg-chart-wrap"></div>
-            </div>
+          <div class="paper-card">
+            <h2>REST API Activity</h2>
+            <div id="activity-list" class="activity-feed"></div>
           </div>
-        </section>
+        </div>
+      </div>
+    </section>
 
-        <!-- 8. HISTORY & AUDIT -->
-        <section id="view-history" class="view" hidden>
-          <div class="grid-2-uneven">
-            <div class="card">
-              <div class="card-head">
-                <h2>Історія AI-сканувань (SQLite)</h2>
-                <button type="button" class="btn btn-secondary" id="hist-export-csv">↓ CSV</button>
-              </div>
-              <div tabindex="0" role="region" aria-labelledby="hist-caption" class="table-wrapper">
-                <table class="data-table history-table">
-                  <caption id="hist-caption" class="sr-only">Збережені сканування ігрових джемів</caption>
-                  <thead>
-                    <tr>
-                      <th>Назва</th>
-                      <th>Провайдер</th>
-                      <th>Впевненість</th>
-                      <th>Статус</th>
-                      <th>Дії</th>
-                    </tr>
-                  </thead>
-                  <tbody id="history-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2>Журнал запитів до REST API</h2>
-                <button type="button" class="btn btn-outline" id="act-refresh">↻ Оновити</button>
-              </div>
-              <div id="activity-list" class="activity-feed"></div>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
   </div>
 
-  <!-- Native Modal: Settings (following modern-web-guidance <dialog>) -->
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>GameJam.io</strong> — Game Jam Analyzer Studio (Standalone Edition • OpenAPI 3.0.3)</span>
+      <span>Branch <code>feat/gui-llm-scanner</code> • KPI SDD Project v1.0.0</span>
+    </div>
+  </footer>
+
+  <!-- Native Modal: Settings -->
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2 id="settings-title">Налаштування API та LLM-провайдера</h2>
-        <form method="dialog"><button class="icon-btn" value="close" aria-label="Закрити">✕</button></form>
+        <h2 id="settings-title">API &amp; LLM Settings</h2>
+        <form method="dialog"><button class="icon-close" value="close" aria-label="Закрити">✕</button></form>
       </div>
-
       <form id="settings-form" class="form-stack">
-        <h3>Підключення до Game Jam Analyzer REST API</h3>
+        <h3>Game Jam Analyzer Backend</h3>
         <div class="field">
-          <label for="set-api-url">URL зовнішнього REST API</label>
+          <label for="set-api-url">External REST API URL</label>
           <input id="set-api-url" type="url" value="http://127.0.0.1:8000" />
         </div>
-        <label class="inline-check">
+        <label class="check-label">
           <input type="checkbox" id="set-embedded" />
-          <span>Використовувати вбудований (Embedded) API <code>src.api.app</code></span>
+          <span>Use built-in Embedded API (<code>src.api.app</code>)</span>
         </label>
 
         <div class="divider"></div>
-        <h3>LLM-провайдер для AI-сканування джемів</h3>
+        <h3>AI / LLM Scanner Provider</h3>
         <div class="field">
-          <label for="set-llm-provider">Провайдер</label>
+          <label for="set-llm-provider">Provider</label>
           <select id="set-llm-provider">
-            <option value="auto">Auto (Gemini → OpenAI/Ollama → Heuristic)</option>
+            <option value="auto">Auto (Gemini → Ollama/OpenAI → Heuristic)</option>
             <option value="gemini">Google Gemini (Interactions API)</option>
             <option value="openai_compat">OpenAI-compatible / Ollama</option>
-            <option value="heuristic">Вбудований евристичний (без ключа)</option>
+            <option value="heuristic">Built-in Heuristic (zero-key offline)</option>
           </select>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="set-llm-model">Модель</label>
+            <label for="set-llm-model">Model</label>
             <input id="set-llm-model" type="text" value="gemini-4-hydrogen" />
           </div>
           <div class="field">
-            <label for="set-llm-base">Base URL (для Ollama/OpenAI)</label>
+            <label for="set-llm-base">Base URL (Ollama/OpenAI)</label>
             <input id="set-llm-base" type="url" value="http://127.0.0.1:11434/v1" />
           </div>
         </div>
         <div class="field">
-          <label for="set-llm-key">API Key (лише в пам'яті браузера, не комітиться)</label>
-          <input id="set-llm-key" type="password" autocomplete="off" placeholder="Залиште порожнім, щоб використати env або Heuristic" />
+          <label for="set-llm-key">API Key (session only — never saved to Git)</label>
+          <input id="set-llm-key" type="password" autocomplete="off" placeholder="Optional — leave blank for env var or Heuristic mode" />
         </div>
-
         <div class="row-actions end">
-          <button type="button" class="btn btn-ghost" id="btn-close-settings">Скасувати</button>
-          <button type="submit" class="btn btn-primary">Зберегти налаштування</button>
+          <button type="button" class="btn btn-outline" id="btn-close-settings">Cancel</button>
+          <button type="submit" class="btn btn-coral">Save Settings</button>
         </div>
       </form>
     </div>
   </dialog>
 
-  <!-- Native Modal: Create Jam -->
+  <!-- Native Modal: Host a Jam -->
   <dialog id="new-jam-dialog" aria-labelledby="new-jam-title">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2 id="new-jam-title">Створення нового ігрового джему</h2>
-        <form method="dialog"><button class="icon-btn" value="close" aria-label="Закрити">✕</button></form>
+        <h2 id="new-jam-title">Host a New Game Jam</h2>
+        <form method="dialog"><button class="icon-close" value="close" aria-label="Закрити">✕</button></form>
       </div>
       <form id="new-jam-form" class="form-stack">
         <div class="field">
-          <label for="nj-title">Назва джему *</label>
+          <label for="nj-title">Jam Title *</label>
           <input id="nj-title" type="text" required minlength="3" maxlength="100" autofocus placeholder="Spring Pixel Jam 2027" />
         </div>
         <div class="field">
-          <label for="nj-theme">Тема *</label>
-          <input id="nj-theme" type="text" required maxlength="200" placeholder="Невидимі мости" />
-        </div>
-        <div class="grid-3">
-          <div class="field">
-            <label for="nj-start">start_time (UTC)</label>
-            <input id="nj-start" class="iso-input" type="text" required />
-          </div>
-          <div class="field">
-            <label for="nj-sub">submission_deadline</label>
-            <input id="nj-sub" class="iso-input" type="text" required />
-          </div>
-          <div class="field">
-            <label for="nj-rev">review_deadline</label>
-            <input id="nj-rev" class="iso-input" type="text" required />
-          </div>
+          <label for="nj-theme">Theme *</label>
+          <input id="nj-theme" type="text" required maxlength="200" placeholder="Invisible Bridges" />
         </div>
         <div class="field">
-          <label for="nj-penalty">Штраф Soft Deadline (%/год)</label>
+          <label for="nj-start">start_time (UTC)</label>
+          <input id="nj-start" class="mono-input" type="text" required />
+        </div>
+        <div class="field">
+          <label for="nj-sub">submission_deadline (UTC)</label>
+          <input id="nj-sub" class="mono-input" type="text" required />
+        </div>
+        <div class="field">
+          <label for="nj-rev">review_deadline (UTC)</label>
+          <input id="nj-rev" class="mono-input" type="text" required />
+        </div>
+        <div class="field">
+          <label for="nj-penalty">Late Penalty (% / hour)</label>
           <input id="nj-penalty" type="number" min="0" max="100" step="0.5" value="5" />
         </div>
         <div class="row-actions end">
-          <button type="button" class="btn btn-ghost" id="btn-cancel-new-jam">Скасувати</button>
-          <button type="submit" class="btn btn-primary">Створити</button>
+          <button type="button" class="btn btn-outline" id="btn-cancel-new-jam">Cancel</button>
+          <button type="submit" class="btn btn-coral">Create Jam</button>
         </div>
       </form>
     </div>

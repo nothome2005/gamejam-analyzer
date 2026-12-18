@@ -24,6 +24,14 @@
 
 ## Запуск
 
+### Варіант 0 — Готовий standalone `.exe` для Windows (без установки Python!)
+Запустіть `dist\GameJamAnalyzerStudio.exe` або розпакуйте `dist\GameJamAnalyzerStudio-win64-portable.zip` на будь-який ПК з Windows 10/11. Застосунок сам піднімає вбудований REST API (`src.api.app`), зберігає історію сканів у `%APPDATA%\GameJamAnalyzer\scanner_history.db` і відкривається в окремому вікні (`--app` режим Edge/Chrome або системний браузер).
+
+Перезбірка standalone `.exe` та `.zip`:
+```powershell
+uv run --with-requirements requirements.txt --with pyinstaller python gui_app/build_windows.py
+```
+
 ### Варіант 1 — Одним запуском (вбудований REST API)
 ```powershell
 uv run --with-requirements requirements.txt python -m gui_app --embedded --port 8080
